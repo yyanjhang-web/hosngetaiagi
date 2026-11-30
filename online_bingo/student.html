@@ -23,6 +23,74 @@
         .status-banner.matching { background: #d97706; color: white; }
         .status-banner.penalty { background: #dc2626; color: white; }
 
+        /* 等待畫面：台灣先賢 8 秒小知識卡片 */
+        .pioneer-box {
+            margin-top: 18px;
+            background: #0f172a;
+            border: 2px solid #334155;
+            border-radius: 14px;
+            padding: 16px 18px 14px 18px;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+        }
+        .pioneer-label {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            font-weight: bold;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .pioneer-header-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+        .pioneer-name {
+            font-size: 1.45rem;
+            font-weight: bold;
+            color: #fde047;
+        }
+        .pioneer-tag {
+            font-size: 0.85rem;
+            font-weight: bold;
+            background: #1e3a5f;
+            color: #7dd3fc;
+            padding: 3px 10px;
+            border-radius: 20px;
+            border: 1px solid #38bdf8;
+        }
+        .pioneer-bio {
+            font-size: 1.05rem;
+            color: #e2e8f0;
+            line-height: 1.65;
+            min-height: 5.2em;
+        }
+        .pioneer-progress-track {
+            margin-top: 12px;
+            width: 100%;
+            height: 5px;
+            background: #1e293b;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .pioneer-progress-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #38bdf8, #fde047);
+        }
+        .fade-in {
+            animation: pioneerFadeIn 0.4s ease;
+        }
+        @keyframes pioneerFadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
         /* 學生自主複習生詞列表設計 */
         .review-container { max-width: 550px; margin: 0 auto; }
         .review-table { width: 100%; border-collapse: separate; border-spacing: 0 10px; }
@@ -158,12 +226,24 @@
             <p style="font-size: 1.2rem; color: #fde047; font-weight: bold;">⏳ 請稍候，正在等待老師在手機上按「允許」</p>
         </div>
 
-        <!-- 畫面 2：大廳等待老師開始 -->
+        <!-- 畫面 2：大廳等待老師開始（含 8 秒隨機先賢人物介紹） -->
         <div id="view-waiting" class="card" style="display: none;">
-            <div id="my-avatar" style="font-size: 4rem;">🙂</div>
-            <h2 id="welcome-text"></h2>
-            <p id="sub-info-text" style="color: #94a3b8; margin-top: -10px;"></p>
-            <p style="font-size: 1.3rem; color: #38bdf8; font-weight: bold;">⏳ 等待老師開始遊戲...</p>
+            <div id="my-avatar" style="font-size: 3.2rem; margin-bottom: 4px;">🙂</div>
+            <h2 id="welcome-text" style="margin: 4px 0 8px 0;"></h2>
+            <p id="sub-info-text" style="color: #94a3b8; margin: 0 0 10px 0; font-size: 0.95rem;"></p>
+            <p style="font-size: 1.15rem; color: #38bdf8; font-weight: bold; margin: 0;">⏳ 等待老師開始遊戲或派送複習...</p>
+
+            <!-- 8 秒隨機播放：認識台灣先賢人物介紹 -->
+            <div class="pioneer-box">
+                <div class="pioneer-label">
+                    <span>💡 等待小知識：認識台灣先賢</span>
+                    <span>每 8 秒自動切換</span>
+                </div>
+                <div id="pioneer-content"></div>
+                <div class="pioneer-progress-track">
+                    <div id="pioneer-progress-bar" class="pioneer-progress-bar"></div>
+                </div>
+            </div>
         </div>
 
         <!-- 畫面 2.5：學生自主複習生詞表 -->
@@ -223,7 +303,7 @@
                 <img src="https://hitwebcounter.com/counter/counter.php?page=21440561&style=0008&nbdigits=6&type=page&initCount=0" title="Counters" border="0" />
             </a>
         </div>
-        <div class="version-tag">Ver. 2.4</div>
+        <div class="version-tag">Ver. 3.0</div>
     </div>
 
     <script type="module">
@@ -243,6 +323,110 @@
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
 
+        // 台灣先賢簡短介紹詞庫（精簡至 8 秒內可輕鬆讀完）
+        const taigiPioneers = [
+            {
+                name: "巴克禮",
+                tag: "白話字與現代印刷推手",
+                bio: "英國宣教師，1885年在台南以白話字創辦台灣第一份報紙《台灣府城教會報》，並翻譯台語聖經，讓平民能用母語讀寫。"
+            },
+            {
+                name: "馬偕",
+                tag: "北台灣宣教與教育先驅",
+                bio: "加拿大宣教師，深耕北台灣且台語流利。創辦牛津學堂、淡水女學堂與偕醫館，並編寫台語《中西字典》，一生奉獻台灣。"
+            },
+            {
+                name: "甘為霖",
+                tag: "台灣盲人教育之父",
+                bio: "英國宣教師，在台南創辦台灣首座盲校「訓瞽堂」，以白話字點字教學；編著的《廈門音新字典》（甘字典）至今仍是經典。"
+            },
+            {
+                name: "鄧雨賢",
+                tag: "台灣歌謠之父",
+                bio: "日治時期傑出作曲家，創作出《望春風》、《雨夜花》、《月夜愁》、《四季紅》（合稱「四月望雨」）等經典台語歌謠。"
+            },
+            {
+                name: "蔡培火",
+                tag: "白話字普及運動先驅",
+                bio: "台灣文化協會領袖，認為白話字能助大眾快速識字啟蒙；一生奔走演講並創作《台灣自治歌》，致力推廣母語教育。"
+            },
+            {
+                name: "賴和",
+                tag: "台灣新文學之父",
+                bio: "彰化醫師，常義診助人。將大量道地台語融入白話創作，代表作《一桿稱仔》深刻描繪日治時期台灣人民的真實心聲。"
+            },
+            {
+                name: "蔣渭水",
+                tag: "台灣新文化運動領袖",
+                bio: "日治時期醫師與社運家，創立台灣文化協會與台灣民眾黨，寫下《臨床講義》診斷社會，名言「同胞須團結，團結真有力」。"
+            },
+            {
+                name: "林獻堂",
+                tag: "台灣議會之父",
+                bio: "霧峰林家出身，領導台灣議會設置請願運動，出資創辦台中中學校（今台中一中）與《台灣民報》，堅定爭取台灣人權益。"
+            },
+            {
+                name: "陳澄波",
+                tag: "台灣前輩油畫大師",
+                bio: "嘉義人，首位作品入選日本帝國美術展覽會的台灣油畫家。以鮮明熱情的筆觸描繪嘉義街景與淡水風光，記錄珍貴土地記憶。"
+            },
+            {
+                name: "李臨秋",
+                tag: "經典台語歌謠作詞家",
+                bio: "重要台語作詞人，文字融合古典韻味與優美台語文采，《望春風》、《四季紅》、《補破網》等傳唱百年的名曲皆出自他手。"
+            },
+            {
+                name: "連橫",
+                tag: "台灣史與台語詞源研究者",
+                bio: "台南史學家與詩人。除撰寫《台灣通史》外，亦著有《台灣語典》考證台語古音與出處，是台語文獻研究的重要先驅。"
+            },
+            {
+                name: "伊能嘉矩",
+                tag: "台灣人類學研究奠基者",
+                bio: "日本人類學與民俗學家，日治初期踏遍全台田野調查，記錄原住民族、平埔族語言與漢人風俗，著有《台灣文化志》。"
+            },
+            {
+                name: "王育德",
+                tag: "現代台語語言學大師",
+                bio: "台南人，首位以台語研究取得東京大學文學博士的學者。著有《台灣話講座》，畢生致力建立系統化、科學化的台語語言學研究。"
+            },
+            {
+                name: "黃石輝",
+                tag: "鄉土文學論戰發起人",
+                bio: "1930年代發起「台灣鄉土文學論戰」，主張台灣人應「用台灣話做文、寫詩、寫小說」，點燃重視母語書寫的熱潮。"
+            },
+            {
+                name: "郭秋生",
+                tag: "台灣話文運動核心推手",
+                bio: "1930年代呼應鄉土文學論戰，創辦《南音》雜誌，推動「建設台灣話文」並整理台語用字，主張文字貼近台灣人日常口語。"
+            },
+            {
+                name: "鄭兒玉",
+                tag: "台語現代詩人與牧師",
+                bio: "終生推動台語文學與本土文化認同的牧師與詩人，創作多首動人台語詩歌，其中《台灣翠青》成為廣為傳唱的本土代表作。"
+            },
+            {
+                name: "林茂生",
+                tag: "台灣第一位留美哲學博士",
+                bio: "台南人，曾任教於台南長老教中學、台南高工與台大，重視台灣本土教育與白話字推廣，戰後創辦《民報》，是博學的教育家。"
+            },
+            {
+                name: "楊逵",
+                tag: "壓不扁的玫瑰作家",
+                bio: "台南新化人，人道主義作家。《送報伕》是台灣首位登上日本中央文壇之作，散文《壓不扁的玫瑰》展現為基層發聲的韌性。"
+            },
+            {
+                name: "吳濁流",
+                tag: "鐵血詩人與文壇伯樂",
+                bio: "新竹新埔人，著有經典《亞細亞的孤兒》刻畫台灣歷史處境；晚年創辦《台灣文藝》雜誌並設文學獎，提攜無數本土作家。"
+            },
+            {
+                name: "鍾理和",
+                tag: "倒在血泊裡的筆耕者",
+                bio: "出身屏東客家農村、後居高雄美濃，貧病交迫中仍堅持文學創作，著有《笠山農場》、《原鄉人》，真實刻畫土地與農村情感。"
+            }
+        ];
+
         const AVATARS = ['🐶','🐱','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐧','🐤','🦄','🐝','🐢','🐙','🐬'];
         let mySeatNo = '';
         let currentRoom = null;
@@ -250,6 +434,61 @@
         let hasAttemptedThisRound = false;
         let penaltyThisRound = false;
         let isListening = false;
+
+        // 先賢介紹 8 秒隨機輪播控制變數
+        let pioneerDeck = [];
+        let lastPioneerName = '';
+        let pioneerTimer = null;
+        let isPioneerRunning = false;
+
+        function getNextRandomPioneer() {
+            if (pioneerDeck.length === 0) {
+                pioneerDeck = [...taigiPioneers].sort(() => Math.random() - 0.5);
+                if (pioneerDeck.length > 1 && pioneerDeck[0].name === lastPioneerName) {
+                    pioneerDeck.push(pioneerDeck.shift());
+                }
+            }
+            const next = pioneerDeck.shift();
+            lastPioneerName = next.name;
+            return next;
+        }
+
+        function renderPioneerSlide() {
+            const p = getNextRandomPioneer();
+            const contentEl = document.getElementById('pioneer-content');
+            const barEl = document.getElementById('pioneer-progress-bar');
+
+            contentEl.classList.remove('fade-in');
+            void contentEl.offsetWidth;
+            contentEl.innerHTML = `
+                <div class="pioneer-header-row">
+                    <span class="pioneer-name">${p.name}</span>
+                    <span class="pioneer-tag">${p.tag}</span>
+                </div>
+                <div class="pioneer-bio">${p.bio}</div>
+            `;
+            contentEl.classList.add('fade-in');
+
+            barEl.style.transition = 'none';
+            barEl.style.width = '100%';
+            void barEl.offsetWidth;
+            barEl.style.transition = 'width 8s linear';
+            barEl.style.width = '0%';
+        }
+
+        function startPioneerCarousel() {
+            if (isPioneerRunning) return;
+            isPioneerRunning = true;
+            renderPioneerSlide();
+            pioneerTimer = setInterval(renderPioneerSlide, 8000);
+        }
+
+        function stopPioneerCarousel() {
+            if (!isPioneerRunning) return;
+            isPioneerRunning = false;
+            clearInterval(pioneerTimer);
+            pioneerTimer = null;
+        }
 
         function formatPlayerTitle(p) {
             if (!p) return '';
@@ -308,9 +547,9 @@
             document.getElementById('warning-bar').style.display = visible ? 'block' : 'none';
         }
 
-        // 在「遊戲結束，請聽教師指示」畫面點擊返回登入頁
         document.getElementById('btn-back-to-login').addEventListener('click', () => {
             mySeatNo = '';
+            stopPioneerCarousel();
             setWarningBarVisible(false);
             hideAllViews();
             document.getElementById('input-pin').value = '';
@@ -357,7 +596,6 @@
                 String(existingPlayer.seatNo2 || '') === seat2 &&
                 String(existingPlayer.name2 || '') === name2;
 
-            // 登入後立即開啟底部常駐防呆警語
             setWarningBarVisible(true);
 
             if (room.status === 'waiting' || isExactFourFieldMatch) {
@@ -406,12 +644,11 @@
                 if (!data) return;
                 currentRoom = data;
 
-                // 若尚未登入任何座號，維持在登入頁（或結束頁）
                 if (!mySeatNo) return;
 
-                // 若老師按下了「結束遊戲」，顯示結束畫面並將學生踢出房間（需重新輸入 PIN 碼）
                 if (data.status === 'terminated') {
                     mySeatNo = '';
+                    stopPioneerCarousel();
                     setWarningBarVisible(false);
                     hideAllViews();
                     document.getElementById('input-pin').value = '';
@@ -424,12 +661,14 @@
                     await remove(ref(db, `gameRoom/joinRequests/${mySeatNo}`));
                     alert('❌ 老師未允許此次加入或異動申請');
                     mySeatNo = '';
+                    stopPioneerCarousel();
                     setWarningBarVisible(false);
                     hideAllViews();
                     document.getElementById('view-login').style.display = 'block';
                     return;
                 }
                 if (myReq && myReq.status === 'pending') {
+                    stopPioneerCarousel();
                     hideAllViews();
                     setWarningBarVisible(true);
                     document.getElementById('view-pending-approval').style.display = 'block';
@@ -437,9 +676,9 @@
                 }
 
                 const me = data.players?.[mySeatNo];
-                // 若被老師從名單中踢除，退回登入畫面
                 if (!me) {
                     mySeatNo = '';
+                    stopPioneerCarousel();
                     setWarningBarVisible(false);
                     hideAllViews();
                     document.getElementById('view-login').style.display = 'block';
@@ -461,21 +700,24 @@
                     document.getElementById('my-avatar').textContent = me.avatar;
                     document.getElementById('welcome-text').textContent = formatPlayerTitle(me);
                     document.getElementById('sub-info-text').textContent = `班級：${me.classNo} ｜ 平板：${me.tabletNo}`;
-                } else if (data.status === 'reviewing') {
-                    document.getElementById('view-review').style.display = 'block';
-                    renderStudentReviewList(data, me);
-                } else if (data.status === 'ended') {
-                    document.getElementById('view-ended').style.display = 'block';
-                    const winners = (data.winners || []).join('、');
-                    document.getElementById('student-winner-text').textContent = `恭喜 ${winners} BINGO！`;
-                } else if (data.status === 'aborted') {
-                    // 顯示凍結的底層賓果盤 + 彈出無法關閉的滿版中止畫面
-                    document.getElementById('view-game').style.display = 'block';
-                    renderStudentGame(data, me, true);
-                    document.getElementById('overlay-aborted').style.display = 'flex';
+                    startPioneerCarousel();
                 } else {
-                    document.getElementById('view-game').style.display = 'block';
-                    renderStudentGame(data, me, false);
+                    stopPioneerCarousel();
+                    if (data.status === 'reviewing') {
+                        document.getElementById('view-review').style.display = 'block';
+                        renderStudentReviewList(data, me);
+                    } else if (data.status === 'ended') {
+                        document.getElementById('view-ended').style.display = 'block';
+                        const winners = (data.winners || []).join('、');
+                        document.getElementById('student-winner-text').textContent = `恭喜 ${winners} BINGO！`;
+                    } else if (data.status === 'aborted') {
+                        document.getElementById('view-game').style.display = 'block';
+                        renderStudentGame(data, me, true);
+                        document.getElementById('overlay-aborted').style.display = 'flex';
+                    } else {
+                        document.getElementById('view-game').style.display = 'block';
+                        renderStudentGame(data, me, false);
+                    }
                 }
             });
         }
@@ -592,7 +834,7 @@
                     });
                 } else {
                     penaltyThisRound = true;
-                    renderStudentGame(currentRoom, currentRoom.players[mySeatNo], false);
+                    renderStudentGame(currentRoom, currentRoom.players[mySeatNo]);
                 }
             }
         }
