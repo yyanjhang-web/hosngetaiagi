@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>台語賓果 - 學生平板</title>
+    <!-- 引入豆腐黑體 (Tauhu-Oo) 官方字型 -->
+    <link href="https://tauhu.tw/tauhu-oo.css" rel="stylesheet">
+    <link href="https://tauhu.tw/tauhu-oo-bold.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; font-family: 'tauhu-oo', 'tauhu-oo-bold', 'Noto Sans TC', sans-serif; }
+        body { margin: 0; padding: 15px 15px 55px 15px; background: #0f172a; color: white; text-align: center; min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between; }
+        .card { background: #1e293b; padding: 22px; border-radius: 16px; max-width: 540px; width: 100%; margin: 10px auto; box-shadow: 0 6px 15px rgba(0,0,0,0.4); }
+        input { width: 100%; padding: 12px 10px; margin: 6px 0; border-radius: 10px; border: 2px solid #475569; background: #0f172a; color: white; font-size: 1rem; text-align: center; }
+        input::placeholder { color: #94a3b8; font-size: 0.85rem; }
+        .dual-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+        .btn { width: 100%; padding: 15px; font-size: 1.3rem; font-weight: bold; border: none; border-radius: 12px; background: #3b82f6; color: white; cursor: pointer; margin-top: 10px; }
+        
+        .header-bar { display: flex; justify-content: space-between; align-items: center; max-width: 550px; margin: 0 auto 10px auto; background: #1e293b; padding: 10px 15px; border-radius: 12px; font-size: 1.05rem; font-weight: bold; gap: 8px; flex-wrap: wrap; }
+        .btn-theme { padding: 6px 12px; font-size: 0.9rem; font-weight: bold; border-radius: 8px; border: 1px solid #64748b; background: #334155; color: #f8fafc; cursor: pointer; }
+        .status-banner { max-width: 550px; margin: 0 auto 12px auto; padding: 12px; border-radius: 10px; font-size: 1.2rem; font-weight: bold; background: #334155; }
+        .status-banner.my-turn { background: #16a34a; color: white; animation: pulse 1s infinite alternate; }
+        .status-banner.matching { background: #d97706; color: white; }
+        .status-banner.penalty { background: #dc2626; color: white; }
+
+        /* 等待畫面：台灣先賢 8 秒小知識卡片 */
+        .pioneer-box {
+            margin-top: 18px;
+            background: #0f172a;
+            border: 2px solid #334155;
+            border-radius: 14px;
+            padding: 16px 18px 14px 18px;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+        }
+        .pioneer-label {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            font-weight: bold;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .pioneer-header-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+        .pioneer-name {
+            font-size: 1.45rem;
+            font-weight: bold;
+            color: #fde047;
+        }
+        .pioneer-tag {
+            font-size: 0.85rem;
+            font-weight: bold;
+            background: #1e3a5f;
+            color: #7dd3fc;
+            padding: 3px 10px;
+            border-radius: 20px;
+            border: 1px solid #38bdf8;
+        }
+        .pioneer-bio {
+            font-size: 1.05rem;
+            color: #e2e8f0;
+            line-height: 1.65;
+            min-height: 5.2em;
+        }
+        .pioneer-progress-track {
+            margin-top: 12px;
+            width: 100%;
+            height: 5px;
+            background: #1e293b;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .pioneer-progress-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #38bdf8, #fde047);
+        }
+        .fade-in {
+            animation: pioneerFadeIn 0.4s ease;
+        }
+        @keyframes pioneerFadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 學生自主複習生詞列表設計 */
+        .review-container { max-width: 550px; margin: 0 auto; }
+        .review-table { width: 100%; border-collapse: separate; border-spacing: 0 10px; }
+        .review-row { background: #1e293b; transition: all 0.2s; box-shadow: 0 3px 8px rgba(0,0,0,0.25); }
+        .review-row td { padding: 16px 14px; border-top: 2px solid #334155; border-bottom: 2px solid #334155; cursor: pointer; user-select: none; }
+        .review-row td:first-child { border-left: 2px solid #334155; border-right: 1px solid #334155; border-radius: 12px 0 0 12px; font-size: 1.45rem; font-weight: 900; color: #f8fafc; width: 42%; text-align: center; }
+        .review-row td:last-child { border-right: 2px solid #334155; border-radius: 0 12px 12px 0; font-size: 1.25rem; font-weight: bold; color: #38bdf8; width: 58%; text-align: left; padding-left: 20px; }
+        .review-row:active { transform: scale(0.98); }
+        .review-row.playing td { background: #451a03; border-color: #f59e0b; }
+        .review-row.playing td:first-child { color: #fde047; }
+        .review-row.playing td:last-child { color: #fcd34d; }
+
+        /* 賓果表共用與 4 種高對比配色 */
+        .bingo-grid { display: grid; gap: 8px; max-width: 550px; margin: 0 auto; padding: 12px; border-radius: 16px; transition: background 0.3s; }
+        .bingo-grid.frozen { pointer-events: none; filter: grayscale(0.45) brightness(0.75); }
+        .cell { aspect-ratio: 1; border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 4px; font-size: 1.15rem; font-weight: bold; cursor: pointer; word-break: break-word; user-select: none; border: 2px solid transparent; transition: all 0.15s; }
+        .cell.locked { font-size: 1.6rem; cursor: default; }
+
+        /* 配色 0：經典深灰 */
+        .bingo-grid.theme-0 { background: #1e293b; }
+        .bingo-grid.theme-0 .cell { background: #334155; color: #f8fafc; border-color: #64748b; }
+        .bingo-grid.theme-0 .cell.selected-pending { background: #3b82f6; color: #ffffff; border-color: #93c5fd; }
+        .bingo-grid.theme-0 .cell.locked { background: #f59e0b; color: #ffffff; border-color: #fde047; }
+
+        /* 配色 1：翠綠森林 */
+        .bingo-grid.theme-1 { background: #022c22; }
+        .bingo-grid.theme-1 .cell { background: #065f46; color: #ecfdf5; border-color: #10b981; }
+        .bingo-grid.theme-1 .cell.selected-pending { background: #8b5cf6; color: #ffffff; border-color: #ddd6fe; }
+        .bingo-grid.theme-1 .cell.locked { background: #e11d48; color: #ffffff; border-color: #fda4af; }
+
+        /* 配色 2：星空紫藍 */
+        .bingo-grid.theme-2 { background: #1e1b4b; }
+        .bingo-grid.theme-2 .cell { background: #3730a3; color: #eef2ff; border-color: #818cf8; }
+        .bingo-grid.theme-2 .cell.selected-pending { background: #0891b2; color: #ffffff; border-color: #a5f3fc; }
+        .bingo-grid.theme-2 .cell.locked { background: #16a34a; color: #ffffff; border-color: #86efac; }
+
+        /* 配色 3：暖陽可可 */
+        .bingo-grid.theme-3 { background: #271206; }
+        .bingo-grid.theme-3 .cell { background: #7c2d12; color: #fff7ed; border-color: #fb923c; }
+        .bingo-grid.theme-3 .cell.selected-pending { background: #4f46e5; color: #ffffff; border-color: #c7d2fe; }
+        .bingo-grid.theme-3 .cell.locked { background: #0284c7; color: #ffffff; border-color: #7dd3fc; }
+
+        /* 中止遊戲時的滿版無法關閉鎖定畫面 */
+        .aborted-fullscreen-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(4px);
+            z-index: 80;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 25px;
+            user-select: none;
+        }
+        .aborted-modal-card {
+            background: #7c2d12;
+            border: 4px solid #f59e0b;
+            border-radius: 20px;
+            padding: 35px 25px;
+            max-width: 460px;
+            width: 100%;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.6);
+        }
+
+        /* 登入後置底常駐防呆警語 */
+        .persistent-warning-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #991b1b;
+            color: #fef2f2;
+            padding: 8px 12px;
+            font-size: 0.92rem;
+            font-weight: bold;
+            text-align: center;
+            z-index: 95;
+            border-top: 2px solid #f87171;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.4);
+            display: none;
+            user-select: none;
+        }
+
+        /* 頁尾版權、計數器與右下角版本號 */
+        .footer { position: relative; margin-top: 25px; padding-top: 10px; border-top: 1px solid #1e293b; text-align: center; color: #64748b; font-size: 11px; line-height: 1.4; max-width: 550px; width: 100%; margin-left: auto; margin-right: auto; }
+        .footer p { margin: 2px 0; }
+        .counter-container { margin-top: 4px; opacity: 0.7; }
+        .counter-container img { height: 16px; }
+        .version-tag { position: absolute; right: 4px; bottom: 4px; font-size: 11px; color: #64748b; font-weight: bold; }
+
+        @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.03); } }
+    </style>
+</head>
+<body>
+
+    <!-- 遊戲臨時中止：無法關閉的滿版凍結畫面 -->
+    <div id="overlay-aborted" class="aborted-fullscreen-overlay">
+        <div class="aborted-modal-card">
+            <h1 style="font-size: 2.2rem; color: #fde047; margin: 0 0 12px 0;">🛑 遊戲已中止，請聽老師指示</h1>
+            <p style="font-size: 1.15rem; color: #fed7aa; margin: 0;">賓果盤已凍結鎖定，請靜候老師操作</p>
+        </div>
+    </div>
+
+    <!-- 登入後常駐置底警語 -->
+    <div id="warning-bar" class="persistent-warning-bar">
+        ⚠️ 未經指示，請勿重新整理或刷新，也不要任意關閉視窗，以免影響自身權益
+    </div>
+
+    <div>
+        <!-- 畫面 1：學生登入 -->
+        <div id="view-login" class="card">
+            <h2>📝 進入台語賓果房間</h2>
+            <input type="number" id="input-pin" placeholder="房間 PIN 碼 (4位數)" autocomplete="off">
+            <input type="text" id="input-class" placeholder="班級(例如701)" autocomplete="off">
+            <div class="dual-row">
+                <input type="number" id="input-seat1" placeholder="座號1(確實填寫以維護權益)" autocomplete="off">
+                <input type="number" id="input-seat2" placeholder="座號2(無則免填)" autocomplete="off">
+            </div>
+            <div class="dual-row">
+                <input type="text" id="input-name1" placeholder="姓名1(確實填寫以維護權益)" autocomplete="off">
+                <input type="text" id="input-name2" placeholder="姓名2(無則免填)" autocomplete="off">
+            </div>
+            <input type="text" id="input-tablet" placeholder="平板編號(請正確輸入，以免影響權益)" autocomplete="off">
+            <button id="btn-join" class="btn">加入遊戲</button>
+        </div>
+
+        <!-- 畫面 1.5：中途加入等待老師確認 -->
+        <div id="view-pending-approval" class="card" style="display: none;">
+            <div style="font-size: 3.5rem;">🙋‍♂️</div>
+            <h2>正在等待老師確認...</h2>
+            <p style="font-size: 1.2rem; color: #fde047; font-weight: bold;">⏳ 請稍候，正在等待老師在手機上按「允許」</p>
+        </div>
+
+        <!-- 畫面 2：大廳等待老師開始（含 8 秒隨機先賢人物介紹） -->
+        <div id="view-waiting" class="card" style="display: none;">
+            <div id="my-avatar" style="font-size: 3.2rem; margin-bottom: 4px;">🙂</div>
+            <h2 id="welcome-text" style="margin: 4px 0 8px 0;"></h2>
+            <p id="sub-info-text" style="color: #94a3b8; margin: 0 0 10px 0; font-size: 0.95rem;"></p>
+            <p style="font-size: 1.15rem; color: #38bdf8; font-weight: bold; margin: 0;">⏳ 等待老師開始遊戲或派送複習...</p>
+
+            <!-- 8 秒隨機播放：認識台灣先賢人物介紹 -->
+            <div class="pioneer-box">
+                <div class="pioneer-label">
+                    <span>💡 等待小知識：認識台灣先賢</span>
+                    <span>每 8 秒自動切換</span>
+                </div>
+                <div id="pioneer-content"></div>
+                <div class="pioneer-progress-track">
+                    <div id="pioneer-progress-bar" class="pioneer-progress-bar"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 畫面 2.5：學生自主複習生詞表 -->
+        <div id="view-review" style="display: none;">
+            <div class="header-bar">
+                <span id="review-player-info"></span>
+                <span id="review-pin-info" style="color: #94a3b8; font-size: 0.9rem;"></span>
+            </div>
+            <div class="status-banner" style="background: #4f46e5; color: white;">
+                🎧 自主複習：點選「漢字」或「羅馬字」聽發音
+            </div>
+            <div class="review-container">
+                <table class="review-table">
+                    <tbody id="student-review-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 畫面 3：學生平板賓果卡 -->
+        <div id="view-game" style="display: none;">
+            <div class="header-bar">
+                <span id="game-player-info"></span>
+                <div>
+                    <button id="btn-switch-theme" class="btn-theme">🎨 換配色</button>
+                    <span id="game-pin-info" style="color: #94a3b8; font-size: 0.9rem; margin-left: 6px;"></span>
+                </div>
+            </div>
+            <div id="student-banner" class="status-banner">等待老師抽籤...</div>
+            <div id="student-board" class="bingo-grid theme-0"></div>
+        </div>
+
+        <!-- 畫面 4：正常 BINGO 結算鎖定畫面 -->
+        <div id="view-ended" class="card" style="display: none; background: #065f46; border: 3px solid #34d399;">
+            <h1 style="font-size: 2.5rem; margin: 10px 0;">🎉 BINGO 🎉</h1>
+            <p id="student-winner-text" style="font-size: 1.8rem; font-weight: bold; color: #fde047;"></p>
+            <p style="color: #d1fae5;">平板已鎖定，請看教室大屏！</p>
+        </div>
+
+        <!-- 畫面 5：結束遊戲（踢出房間）畫面 -->
+        <div id="view-terminated" class="card" style="display: none; background: #1e293b; border: 3px solid #64748b; padding: 35px 22px;">
+            <div style="font-size: 3.5rem; margin-bottom: 10px;">📢</div>
+            <h1 style="font-size: 2rem; color: #38bdf8; margin: 10px 0;">遊戲結束，請聽教師指示</h1>
+            <p style="color: #94a3b8; font-size: 1.05rem; margin-bottom: 20px;">本局房間已結束，若要參與下一局請重新輸入 PIN 碼登入</p>
+            <button id="btn-back-to-login" class="btn" style="background: #475569;">返回登入畫面</button>
+        </div>
+    </div>
+
+    <!-- 版權聲明、計數器與右下角版本號 -->
+    <div class="footer">
+        <p>設計者：Iônn, Àn-tsiong | 技術支援：Gemini</p>
+        <p style="font-size: 10px; color: #64748b; margin-top: 2px;">
+            Copyright &copy; 2025-2026 Iônn, Àn-tsiong. All Rights Reserved.<br>
+            未經授權，嚴禁任何形式之重製、改作、散布或用於商業用途。
+        </p>
+        <div class="counter-container">
+            <a href="https://www.hitwebcounter.com/" target="_blank">
+                <img src="https://hitwebcounter.com/counter/counter.php?page=21440561&style=0008&nbdigits=6&type=page&initCount=0" title="Counters" border="0" />
+            </a>
+        </div>
+        <div class="version-tag">Ver. 3.0</div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, update, remove, onValue, get } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyA6GwHly2Rwvu-NiJMgR7IWZXhXnfFMb8g",
+            authDomain: "bingo-79a84.firebaseapp.com",
+            projectId: "bingo-79a84",
+            databaseURL: "https://bingo-79a84-default-rtdb.asia-southeast1.firebasedatabase.app",
+            storageBucket: "bingo-79a84.firebasestorage.app",
+            messagingSenderId: "298491471622",
+            appId: "1:298491471622:web:7e30bd2e6c326c46e92087"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // 台灣先賢簡短介紹詞庫（精簡至 8 秒內可輕鬆讀完）
+        const taigiPioneers = [
+            {
+                name: "巴克禮",
+                tag: "白話字與現代印刷推手",
+                bio: "英國宣教師，1885年在台南以白話字創辦台灣第一份報紙《台灣府城教會報》，並翻譯台語聖經，讓平民能用母語讀寫。"
+            },
+            {
+                name: "馬偕",
+                tag: "北台灣宣教與教育先驅",
+                bio: "加拿大宣教師，深耕北台灣且台語流利。創辦牛津學堂、淡水女學堂與偕醫館，並編寫台語《中西字典》，一生奉獻台灣。"
+            },
+            {
+                name: "甘為霖",
+                tag: "台灣盲人教育之父",
+                bio: "英國宣教師，在台南創辦台灣首座盲校「訓瞽堂」，以白話字點字教學；編著的《廈門音新字典》（甘字典）至今仍是經典。"
+            },
+            {
+                name: "鄧雨賢",
+                tag: "台灣歌謠之父",
+                bio: "日治時期傑出作曲家，創作出《望春風》、《雨夜花》、《月夜愁》、《四季紅》（合稱「四月望雨」）等經典台語歌謠。"
+            },
+            {
+                name: "蔡培火",
+                tag: "白話字普及運動先驅",
+                bio: "台灣文化協會領袖，認為白話字能助大眾快速識字啟蒙；一生奔走演講並創作《台灣自治歌》，致力推廣母語教育。"
+            },
+            {
+                name: "賴和",
+                tag: "台灣新文學之父",
+                bio: "彰化醫師，常義診助人。將大量道地台語融入白話創作，代表作《一桿稱仔》深刻描繪日治時期台灣人民的真實心聲。"
+            },
+            {
+                name: "蔣渭水",
+                tag: "台灣新文化運動領袖",
+                bio: "日治時期醫師與社運家，創立台灣文化協會與台灣民眾黨，寫下《臨床講義》診斷社會，名言「同胞須團結，團結真有力」。"
+            },
+            {
+                name: "林獻堂",
+                tag: "台灣議會之父",
+                bio: "霧峰林家出身，領導台灣議會設置請願運動，出資創辦台中中學校（今台中一中）與《台灣民報》，堅定爭取台灣人權益。"
+            },
+            {
+                name: "陳澄波",
+                tag: "台灣前輩油畫大師",
+                bio: "嘉義人，首位作品入選日本帝國美術展覽會的台灣油畫家。以鮮明熱情的筆觸描繪嘉義街景與淡水風光，記錄珍貴土地記憶。"
+            },
+            {
+                name: "李臨秋",
+                tag: "經典台語歌謠作詞家",
+                bio: "重要台語作詞人，文字融合古典韻味與優美台語文采，《望春風》、《四季紅》、《補破網》等傳唱百年的名曲皆出自他手。"
+            },
+            {
+                name: "連橫",
+                tag: "台灣史與台語詞源研究者",
+                bio: "台南史學家與詩人。除撰寫《台灣通史》外，亦著有《台灣語典》考證台語古音與出處，是台語文獻研究的重要先驅。"
+            },
+            {
+                name: "伊能嘉矩",
+                tag: "台灣人類學研究奠基者",
+                bio: "日本人類學與民俗學家，日治初期踏遍全台田野調查，記錄原住民族、平埔族語言與漢人風俗，著有《台灣文化志》。"
+            },
+            {
+                name: "王育德",
+                tag: "現代台語語言學大師",
+                bio: "台南人，首位以台語研究取得東京大學文學博士的學者。著有《台灣話講座》，畢生致力建立系統化、科學化的台語語言學研究。"
+            },
+            {
+                name: "黃石輝",
+                tag: "鄉土文學論戰發起人",
+                bio: "1930年代發起「台灣鄉土文學論戰」，主張台灣人應「用台灣話做文、寫詩、寫小說」，點燃重視母語書寫的熱潮。"
+            },
+            {
+                name: "郭秋生",
+                tag: "台灣話文運動核心推手",
+                bio: "1930年代呼應鄉土文學論戰，創辦《南音》雜誌，推動「建設台灣話文」並整理台語用字，主張文字貼近台灣人日常口語。"
+            },
+            {
+                name: "鄭兒玉",
+                tag: "台語現代詩人與牧師",
+                bio: "終生推動台語文學與本土文化認同的牧師與詩人，創作多首動人台語詩歌，其中《台灣翠青》成為廣為傳唱的本土代表作。"
+            },
+            {
+                name: "林茂生",
+                tag: "台灣第一位留美哲學博士",
+                bio: "台南人，曾任教於台南長老教中學、台南高工與台大，重視台灣本土教育與白話字推廣，戰後創辦《民報》，是博學的教育家。"
+            },
+            {
+                name: "楊逵",
+                tag: "壓不扁的玫瑰作家",
+                bio: "台南新化人，人道主義作家。《送報伕》是台灣首位登上日本中央文壇之作，散文《壓不扁的玫瑰》展現為基層發聲的韌性。"
+            },
+            {
+                name: "吳濁流",
+                tag: "鐵血詩人與文壇伯樂",
+                bio: "新竹新埔人，著有經典《亞細亞的孤兒》刻畫台灣歷史處境；晚年創辦《台灣文藝》雜誌並設文學獎，提攜無數本土作家。"
+            },
+            {
+                name: "鍾理和",
+                tag: "倒在血泊裡的筆耕者",
+                bio: "出身屏東客家農村、後居高雄美濃，貧病交迫中仍堅持文學創作，著有《笠山農場》、《原鄉人》，真實刻畫土地與農村情感。"
+            }
+        ];
+
+        const AVATARS = ['🐶','🐱','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐧','🐤','🦄','🐝','🐢','🐙','🐬'];
+        let mySeatNo = '';
+        let currentRoom = null;
+        let lastRoundId = null;
+        let hasAttemptedThisRound = false;
+        let penaltyThisRound = false;
+        let isListening = false;
+
+        // 先賢介紹 8 秒隨機輪播控制變數
+        let pioneerDeck = [];
+        let lastPioneerName = '';
+        let pioneerTimer = null;
+        let isPioneerRunning = false;
+
+        function getNextRandomPioneer() {
+            if (pioneerDeck.length === 0) {
+                pioneerDeck = [...taigiPioneers].sort(() => Math.random() - 0.5);
+                if (pioneerDeck.length > 1 && pioneerDeck[0].name === lastPioneerName) {
+                    pioneerDeck.push(pioneerDeck.shift());
+                }
+            }
+            const next = pioneerDeck.shift();
+            lastPioneerName = next.name;
+            return next;
+        }
+
+        function renderPioneerSlide() {
+            const p = getNextRandomPioneer();
+            const contentEl = document.getElementById('pioneer-content');
+            const barEl = document.getElementById('pioneer-progress-bar');
+
+            contentEl.classList.remove('fade-in');
+            void contentEl.offsetWidth;
+            contentEl.innerHTML = `
+                <div class="pioneer-header-row">
+                    <span class="pioneer-name">${p.name}</span>
+                    <span class="pioneer-tag">${p.tag}</span>
+                </div>
+                <div class="pioneer-bio">${p.bio}</div>
+            `;
+            contentEl.classList.add('fade-in');
+
+            barEl.style.transition = 'none';
+            barEl.style.width = '100%';
+            void barEl.offsetWidth;
+            barEl.style.transition = 'width 8s linear';
+            barEl.style.width = '0%';
+        }
+
+        function startPioneerCarousel() {
+            if (isPioneerRunning) return;
+            isPioneerRunning = true;
+            renderPioneerSlide();
+            pioneerTimer = setInterval(renderPioneerSlide, 8000);
+        }
+
+        function stopPioneerCarousel() {
+            if (!isPioneerRunning) return;
+            isPioneerRunning = false;
+            clearInterval(pioneerTimer);
+            pioneerTimer = null;
+        }
+
+        function formatPlayerTitle(p) {
+            if (!p) return '';
+            if (p.seatNo2 && p.name2) {
+                return `${p.seatNo}號 ${p.name} & ${p.seatNo2}號 ${p.name2}`;
+            }
+            return `${p.seatNo}號 ${p.name}`;
+        }
+
+        function formatPlayerNamesOnly(p) {
+            if (!p) return '';
+            if (p.seatNo2 && p.name2) {
+                return `${p.name}&${p.name2}`;
+            }
+            return p.name;
+        }
+
+        let currentAudio = null;
+        function playVocabAudio(audioUrl, rowEl) {
+            document.querySelectorAll('.review-row').forEach(r => r.classList.remove('playing'));
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio.currentTime = 0;
+            }
+            if (!audioUrl) return;
+            rowEl.classList.add('playing');
+            currentAudio = new Audio(audioUrl);
+            currentAudio.play().catch(err => console.warn('音檔播放失敗：', err));
+            currentAudio.onended = () => {
+                rowEl.classList.remove('playing');
+            };
+        }
+
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('pin')) {
+            document.getElementById('input-pin').value = urlParams.get('pin');
+        }
+
+        document.getElementById('btn-switch-theme').addEventListener('click', async () => {
+            if (!currentRoom || !mySeatNo || currentRoom.status === 'aborted') return;
+            const me = currentRoom.players?.[mySeatNo];
+            if (!me) return;
+            const currentTheme = me.theme !== undefined ? me.theme : (Number(mySeatNo) % 4);
+            const nextTheme = (currentTheme + 1) % 4;
+            await update(ref(db, `gameRoom/players/${mySeatNo}`), { theme: nextTheme });
+        });
+
+        function hideAllViews() {
+            ['view-login', 'view-pending-approval', 'view-waiting', 'view-review', 'view-game', 'view-ended', 'view-terminated'].forEach(id => {
+                document.getElementById(id).style.display = 'none';
+            });
+            document.getElementById('overlay-aborted').style.display = 'none';
+        }
+
+        function setWarningBarVisible(visible) {
+            document.getElementById('warning-bar').style.display = visible ? 'block' : 'none';
+        }
+
+        document.getElementById('btn-back-to-login').addEventListener('click', () => {
+            mySeatNo = '';
+            stopPioneerCarousel();
+            setWarningBarVisible(false);
+            hideAllViews();
+            document.getElementById('input-pin').value = '';
+            document.getElementById('view-login').style.display = 'block';
+        });
+
+        document.getElementById('btn-join').addEventListener('click', async () => {
+            const pin = document.getElementById('input-pin').value.trim();
+            const classNo = document.getElementById('input-class').value.trim();
+            const seat1 = document.getElementById('input-seat1').value.trim();
+            const seat2 = document.getElementById('input-seat2').value.trim();
+            const name1 = document.getElementById('input-name1').value.trim();
+            const name2 = document.getElementById('input-name2').value.trim();
+            const tabletNo = document.getElementById('input-tablet').value.trim();
+
+            if (!pin || !classNo || !seat1 || !name1 || !tabletNo) {
+                alert('請完整填寫必填欄位（PIN碼、班級、座號1、姓名1、平板編號）！');
+                return;
+            }
+
+            if ((seat2 && !name2) || (!seat2 && name2)) {
+                alert('若為雙人同組，請同時填寫「座號2」與「姓名2」；若為單人遊玩，請將右欄保持空白！');
+                return;
+            }
+
+            if (seat2 && seat1 === seat2) {
+                alert('座號1 與 座號2 不能相同！');
+                return;
+            }
+
+            const snap = await get(ref(db, 'gameRoom'));
+            const room = snap.val();
+            if (!room || room.pin !== pin || room.status === 'terminated') {
+                alert('找不到該 PIN 碼的有效房間，請確認大屏上的號碼！');
+                return;
+            }
+
+            mySeatNo = seat1;
+            const existingPlayer = room.players?.[seat1];
+
+            const isExactFourFieldMatch = existingPlayer &&
+                String(existingPlayer.seatNo) === seat1 &&
+                String(existingPlayer.name) === name1 &&
+                String(existingPlayer.seatNo2 || '') === seat2 &&
+                String(existingPlayer.name2 || '') === name2;
+
+            setWarningBarVisible(true);
+
+            if (room.status === 'waiting' || isExactFourFieldMatch) {
+                const avatar = existingPlayer?.avatar || AVATARS[Number(seat1) % AVATARS.length];
+                const theme = existingPlayer?.theme !== undefined ? existingPlayer.theme : (Number(seat1) % 4);
+                const board = existingPlayer?.board || [];
+
+                await update(ref(db, `gameRoom/players/${seat1}`), {
+                    classNo: classNo,
+                    seatNo: seat1,
+                    name: (name1 || '').normalize('NFC'),
+                    seatNo2: seat2,
+                    name2: (name2 || '').normalize('NFC'),
+                    tabletNo: tabletNo,
+                    avatar: avatar,
+                    theme: theme,
+                    board: board
+                });
+
+                hideAllViews();
+                startListeningIfNeeded();
+            } 
+            else {
+                await update(ref(db, `gameRoom/joinRequests/${seat1}`), {
+                    classNo: classNo,
+                    seatNo: seat1,
+                    name: (name1 || '').normalize('NFC'),
+                    seatNo2: seat2,
+                    name2: (name2 || '').normalize('NFC'),
+                    tabletNo: tabletNo,
+                    status: 'pending',
+                    requestedAt: Date.now()
+                });
+                hideAllViews();
+                document.getElementById('view-pending-approval').style.display = 'block';
+                startListeningIfNeeded();
+            }
+        });
+
+        function startListeningIfNeeded() {
+            if (isListening) return;
+            isListening = true;
+
+            onValue(ref(db, 'gameRoom'), async (snap) => {
+                const data = snap.val();
+                if (!data) return;
+                currentRoom = data;
+
+                if (!mySeatNo) return;
+
+                if (data.status === 'terminated') {
+                    mySeatNo = '';
+                    stopPioneerCarousel();
+                    setWarningBarVisible(false);
+                    hideAllViews();
+                    document.getElementById('input-pin').value = '';
+                    document.getElementById('view-terminated').style.display = 'block';
+                    return;
+                }
+
+                const myReq = data.joinRequests?.[mySeatNo];
+                if (myReq && myReq.status === 'rejected') {
+                    await remove(ref(db, `gameRoom/joinRequests/${mySeatNo}`));
+                    alert('❌ 老師未允許此次加入或異動申請');
+                    mySeatNo = '';
+                    stopPioneerCarousel();
+                    setWarningBarVisible(false);
+                    hideAllViews();
+                    document.getElementById('view-login').style.display = 'block';
+                    return;
+                }
+                if (myReq && myReq.status === 'pending') {
+                    stopPioneerCarousel();
+                    hideAllViews();
+                    setWarningBarVisible(true);
+                    document.getElementById('view-pending-approval').style.display = 'block';
+                    return;
+                }
+
+                const me = data.players?.[mySeatNo];
+                if (!me) {
+                    mySeatNo = '';
+                    stopPioneerCarousel();
+                    setWarningBarVisible(false);
+                    hideAllViews();
+                    document.getElementById('view-login').style.display = 'block';
+                    return;
+                }
+
+                setWarningBarVisible(true);
+
+                if (data.roundId !== lastRoundId) {
+                    lastRoundId = data.roundId;
+                    hasAttemptedThisRound = false;
+                    penaltyThisRound = false;
+                }
+
+                hideAllViews();
+
+                if (data.status === 'waiting') {
+                    document.getElementById('view-waiting').style.display = 'block';
+                    document.getElementById('my-avatar').textContent = me.avatar;
+                    document.getElementById('welcome-text').textContent = formatPlayerTitle(me);
+                    document.getElementById('sub-info-text').textContent = `班級：${me.classNo} ｜ 平板：${me.tabletNo}`;
+                    startPioneerCarousel();
+                } else {
+                    stopPioneerCarousel();
+                    if (data.status === 'reviewing') {
+                        document.getElementById('view-review').style.display = 'block';
+                        renderStudentReviewList(data, me);
+                    } else if (data.status === 'ended') {
+                        document.getElementById('view-ended').style.display = 'block';
+                        const winners = (data.winners || []).join('、');
+                        document.getElementById('student-winner-text').textContent = `恭喜 ${winners} BINGO！`;
+                    } else if (data.status === 'aborted') {
+                        document.getElementById('view-game').style.display = 'block';
+                        renderStudentGame(data, me, true);
+                        document.getElementById('overlay-aborted').style.display = 'flex';
+                    } else {
+                        document.getElementById('view-game').style.display = 'block';
+                        renderStudentGame(data, me, false);
+                    }
+                }
+            });
+        }
+
+        function renderStudentReviewList(data, me) {
+            document.getElementById('review-player-info').textContent = `${me.avatar} ${formatPlayerTitle(me)}`;
+            document.getElementById('review-pin-info').textContent = `平板:${me.tabletNo}`;
+
+            const tbody = document.getElementById('student-review-tbody');
+            tbody.innerHTML = '';
+
+            (data.vocabPool || []).forEach(word => {
+                const tr = document.createElement('tr');
+                tr.className = 'review-row';
+
+                const tdHanzi = document.createElement('td');
+                tdHanzi.textContent = (word.hanzi || '').normalize('NFC');
+
+                const tdLomaji = document.createElement('td');
+                tdLomaji.textContent = `🔊 ${(word.lomaji || '').normalize('NFC')}`;
+
+                const triggerPlay = () => playVocabAudio(word.audio, tr);
+                tdHanzi.addEventListener('click', triggerPlay);
+                tdLomaji.addEventListener('click', triggerPlay);
+
+                tr.appendChild(tdHanzi);
+                tr.appendChild(tdLomaji);
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderStudentGame(data, me, isFrozen = false) {
+            document.getElementById('game-player-info').textContent = `${me.avatar} ${formatPlayerTitle(me)}`;
+            document.getElementById('game-pin-info').textContent = `平板:${me.tabletNo}`;
+
+            const banner = document.getElementById('student-banner');
+            banner.className = 'status-banner';
+            const isMyTurn = String(data.currentDrawer) === String(mySeatNo);
+
+            if (isFrozen) {
+                banner.textContent = '🛑 遊戲已中止，請聽老師指示';
+                banner.classList.add('penalty');
+            } else if (data.status === 'selecting') {
+                if (isMyTurn) {
+                    banner.textContent = '🎯 抽到你們了！請大聲唸出一個詞並點選該格';
+                    banner.classList.add('my-turn');
+                } else {
+                    const drawer = data.players?.[data.currentDrawer];
+                    banner.textContent = `請聽 ${drawer ? formatPlayerNamesOnly(drawer) : '同學'} 唸語詞...`;
+                }
+            } else if (data.status === 'judging') {
+                banner.textContent = isMyTurn ? '⏳ 等待老師評判發音...' : '⏳ 老師正在評判發音...';
+            } else if (data.status === 'matching') {
+                if (isMyTurn) {
+                    banner.textContent = '✅ 答對了！等待其他同學搶答...';
+                } else if (penaltyThisRound) {
+                    banner.textContent = '❌ 點選錯誤！本回合已取消搶答資格';
+                    banner.classList.add('penalty');
+                } else if (hasAttemptedThisRound) {
+                    banner.textContent = '🎉 成功找到相同語詞！';
+                    banner.classList.add('my-turn');
+                } else {
+                    banner.textContent = '⚡ 快！8秒內點選仝款語詞（限點一次）';
+                    banner.classList.add('matching');
+                }
+            } else if (data.status === 'wrong') {
+                banner.textContent = '😢 真可惜，等待老師抽下一位...';
+            } else {
+                banner.textContent = '🎲 等待老師抽籤...';
+            }
+
+            const boardEl = document.getElementById('student-board');
+            const size = data.gridSize || 3;
+            const themeIndex = me.theme !== undefined ? me.theme : (Number(mySeatNo) % 4);
+            boardEl.className = `bingo-grid theme-${themeIndex}` + (isFrozen ? ' frozen' : '');
+            boardEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+            boardEl.innerHTML = '';
+
+            (me.board || []).forEach((cell, idx) => {
+                const div = document.createElement('div');
+                div.className = 'cell' + (cell.locked ? ' locked' : '');
+                if (isMyTurn && data.status === 'judging' && data.selectedCell?.index === idx) {
+                    div.classList.add('selected-pending');
+                }
+                div.textContent = cell.locked ? (cell.hanzi || '').normalize('NFC') : (cell.lomaji || '').normalize('NFC');
+
+                if (!isFrozen) {
+                    div.addEventListener('click', () => handleCellClick(idx, cell, isMyTurn, me));
+                }
+                boardEl.appendChild(div);
+            });
+        }
+
+        async function handleCellClick(idx, cell, isMyTurn, me) {
+            if (!currentRoom || cell.locked || currentRoom.status === 'aborted' || currentRoom.status === 'terminated') return;
+
+            if (isMyTurn && currentRoom.status === 'selecting') {
+                await update(ref(db, 'gameRoom'), {
+                    selectedCell: { index: idx, hanzi: cell.hanzi, lomaji: cell.lomaji },
+                    status: 'judging'
+                });
+            }
+            else if (!isMyTurn && currentRoom.status === 'matching') {
+                if (hasAttemptedThisRound) return;
+                hasAttemptedThisRound = true;
+
+                const targetLomaji = currentRoom.selectedCell?.lomaji;
+                if (cell.lomaji === targetLomaji) {
+                    await update(ref(db, `gameRoom/players/${mySeatNo}/board/${idx}`), { locked: true });
+                    await update(ref(db, `gameRoom/matchedPlayers/${mySeatNo}`), {
+                        seatNo: mySeatNo,
+                        name: formatPlayerNamesOnly(me),
+                        matchedAt: Date.now()
+                    });
+                } else {
+                    penaltyThisRound = true;
+                    renderStudentGame(currentRoom, currentRoom.players[mySeatNo]);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
