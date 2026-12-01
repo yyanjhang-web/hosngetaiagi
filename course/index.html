@@ -3,273 +3,250 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>台語日期與星期練習｜2026年12月</title>
-
+  <title>台語日期與星期互動練習（2026年12月）</title>
   <!-- 載入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- 載入 Noto Sans 與 Noto Sans TC，確保台羅調號（如 Tsa̋ng、ji̍t、gue̍h、gōo）完美顯示 -->
+  <!-- 載入支援台羅聲調符號的 Noto Sans 與繁體中文 Noto Sans TC 字型 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Sans:wght@500;700;800&display=swap"
     rel="stylesheet"
   />
-
   <style>
     body {
-      font-family: 'Noto Sans TC', 'Noto Sans', sans-serif;
-      background-color: #f8fafc;
-      color: #1e293b;
+      font-family: 'Noto Sans TC', 'Noto Sans', system-ui, -apple-system, sans-serif;
     }
 
-    /* 語意化 ruby 垂直置中對齊，讓羅馬字精準位於對應漢字正上方 */
-    .taigi-ruby {
+    /* 逼真黃色螢光筆標記效果 */
+    .highlighter-active {
+      position: relative;
+      z-index: 1;
+    }
+    .highlighter-active::before {
+      content: '';
+      position: absolute;
+      inset: 6px 5px;
+      background: linear-gradient(104deg, rgba(254, 240, 138, 0.92) 0%, rgba(253, 224, 71, 0.96) 52%, rgba(250, 204, 21, 0.88) 100%);
+      border-radius: 10px 14px 11px 13px;
+      transform: rotate(-1.5deg);
+      box-shadow: 0 2px 8px rgba(234, 179, 8, 0.35);
+      z-index: -1;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    /* 隨機抽籤跳動時的淡螢光預覽效果 */
+    .highlighter-preview {
+      position: relative;
+      z-index: 1;
+    }
+    .highlighter-preview::before {
+      content: '';
+      position: absolute;
+      inset: 8px 7px;
+      background: rgba(254, 240, 138, 0.65);
+      border-radius: 10px;
+      z-index: -1;
+    }
+
+    /* 台羅對齊漢字的 Ruby 排版：羅馬字放大且絕不擁擠 */
+    ruby.tailo-ruby {
       display: inline-flex;
       flex-direction: column-reverse;
       align-items: center;
       vertical-align: bottom;
-      line-height: 1.25;
-      margin: 0.2rem 0.45rem;
+      margin: 0.2rem 0.28rem 0.35rem 0.12rem;
+      line-height: 1.15;
     }
-
-    .taigi-ruby rt {
-      font-family: 'Noto Sans', sans-serif;
-      font-size: 1.22rem;
+    ruby.tailo-ruby .hanzi {
+      display: block;
+      font-size: 1.55rem;
       font-weight: 700;
-      letter-spacing: 0.01em;
-      line-height: 1.3;
-      margin-bottom: 0.22rem;
-      user-select: text;
-    }
-
-    .taigi-ruby .hanji {
-      font-family: 'Noto Sans TC', sans-serif;
-      font-size: 1.75rem;
-      font-weight: 700;
-      line-height: 1.2;
       letter-spacing: 0.04em;
+      line-height: 1.25;
+    }
+    ruby.tailo-ruby rt {
+      display: block;
+      font-family: 'Noto Sans', system-ui, sans-serif;
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: 0.015em;
+      margin-bottom: 0.2rem;
+      white-space: nowrap;
+      line-height: 1.2;
     }
 
-    /* 手機版微調字體大小，避免換行過於擁擠 */
-    @media (max-width: 640px) {
-      .taigi-ruby {
-        margin: 0.2rem 0.3rem;
+    @media (min-width: 640px) {
+      ruby.tailo-ruby {
+        margin: 0.25rem 0.42rem 0.4rem 0.16rem;
       }
-      .taigi-ruby rt {
-        font-size: 1.05rem;
+      ruby.tailo-ruby .hanzi {
+        font-size: 1.95rem;
       }
-      .taigi-ruby .hanji {
-        font-size: 1.45rem;
+      ruby.tailo-ruby rt {
+        font-size: 1.32rem;
       }
     }
 
-    /* 深綠與深紅交替配色 */
-    .tone-green {
-      color: #166534;
+    /* 深綠與深紅交替色（依詞組空格區隔） */
+    .token-green {
+      color: #14532d; /* 深綠 */
     }
-    .tone-red {
-      color: #991b1b;
+    .token-green rt {
+      color: #15803d; /* 清晰深綠 */
+    }
+    .token-red {
+      color: #7f1d1d; /* 深紅 */
+    }
+    .token-red rt {
+      color: #b91c1c; /* 清晰深紅 */
     }
 
-    /* 標點符號對齊漢字底部 */
-    .taigi-punct {
-      display: inline-flex;
-      align-items: flex-end;
-      font-size: 1.75rem;
+    /* 標點符號與漢字底線對齊 */
+    .punct-mark {
+      display: inline-block;
+      align-self: flex-end;
+      font-size: 1.55rem;
       font-weight: 700;
       color: #475569;
-      line-height: 1.2;
-      margin-bottom: 0.2rem;
-      margin-right: 0.35rem;
+      margin: 0 0.2rem 0.38rem -0.15rem;
+      line-height: 1.25;
     }
-
-    @media (max-width: 640px) {
-      .taigi-punct {
-        font-size: 1.45rem;
+    @media (min-width: 640px) {
+      .punct-mark {
+        font-size: 1.95rem;
+        margin: 0 0.25rem 0.43rem -0.2rem;
       }
-    }
-
-    /* 逼真螢光筆劃記效果 */
-    .highlighter-active {
-      position: relative;
-      z-index: 1;
-      color: #0f172a !important;
-      font-weight: 900 !important;
-      transform: scale(1.06);
-    }
-
-    .highlighter-active::before {
-      content: '';
-      position: absolute;
-      inset: 4px 5px;
-      background: linear-gradient(104deg, rgba(254, 240, 138, 0.92) 0%, rgba(253, 224, 71, 0.98) 55%, rgba(254, 240, 138, 0.88) 100%);
-      border-radius: 0.55rem 0.8rem 0.5rem 0.75rem;
-      transform: rotate(-2.2deg);
-      box-shadow: 0 2px 8px rgba(234, 179, 8, 0.35);
-      z-index: -1;
-      transition: all 0.18s ease;
-    }
-
-    /* 隨機抽籤過程中的暫態閃爍效果 */
-    .highlighter-rolling {
-      position: relative;
-      z-index: 1;
-      color: #1e293b !important;
-      font-weight: 800 !important;
-    }
-    .highlighter-rolling::before {
-      content: '';
-      position: absolute;
-      inset: 6px;
-      background: rgba(254, 240, 138, 0.55);
-      border-radius: 0.5rem;
-      z-index: -1;
-    }
-
-    /* 句子切換淡入動畫 */
-    @keyframes fadeSlideIn {
-      from {
-        opacity: 0;
-        transform: translateY(6px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-    .animate-sentence {
-      animation: fadeSlideIn 0.25s ease-out;
     }
   </style>
 </head>
-<body class="min-h-screen py-6 px-3 sm:px-6 lg:px-8">
+<body class="bg-slate-100 text-slate-800 min-h-screen antialiased selection:bg-yellow-200">
+  <div class="max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-6">
 
-  <div class="max-w-4xl mx-auto space-y-6">
-
-    <!-- 頂部標題列與測驗模式開關 -->
+    <!-- 頁首工具列 -->
     <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white rounded-2xl shadow-sm border border-slate-200 px-5 py-4">
       <div>
-        <h1 class="text-xl sm:text-2xl font-extrabold text-slate-800 tracking-tight">
-          台語日期與星期互動練習
+        <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+          台語日期、星期與課程互動練習
         </h1>
         <p class="text-sm text-slate-500 mt-0.5">
-          點擊「隨機抽一個日子」或直接點選月曆日期，練習今仔日、昨昏、明仔載
+          點擊按鈕隨機抽選 2026 年 12 月日期（排除 1 日與 31 日），或直接點選月曆練習
         </p>
       </div>
 
-      <!-- 遮蔽解答（口說測驗模式）開關 -->
-      <label class="inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2 transition">
-        <input
-          type="checkbox"
-          id="quizModeToggle"
-          class="sr-only peer"
-        />
-        <div class="relative w-10 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-        <span class="text-sm font-semibold text-slate-700">遮蔽解答（口說測驗）</span>
-      </label>
+      <!-- 口說測驗遮蔽解答開關 -->
+      <button
+        id="quizModeBtn"
+        type="button"
+        class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-sm transition cursor-pointer shrink-0"
+      >
+        <svg id="eyeIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <span id="quizModeLabel">口說測驗：關閉</span>
+      </button>
     </header>
 
-    <!-- 月曆與隨機按鈕區塊 -->
-    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
-      <!-- 月份標題與隨機抽籤按鈕 -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
-        <div class="flex items-center gap-3">
-          <h2 class="text-2xl sm:text-3xl font-black text-slate-800 tracking-wide">
-            2026年 12月
-          </h2>
-        </div>
+    <!-- 極簡 2026 年 12 月月曆（無任何台語標註） -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-wide">
+          2026 年 12 月
+        </h2>
 
-        <button
-          id="randomBtn"
-          type="button"
-          class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-400 hover:bg-amber-500 active:scale-[0.98] text-slate-900 font-extrabold text-lg px-6 py-3 rounded-xl shadow-md shadow-amber-200/70 transition cursor-pointer"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
-            <path d="M16 8h.01"></path>
-            <path d="M12 12h.01"></path>
-            <path d="M8 16h.01"></path>
-            <path d="M8 8h.01"></path>
-            <path d="M16 16h.01"></path>
-          </svg>
-          隨機抽一個日子
-        </button>
+        <!-- 操作按鈕群組 -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            id="randomBtn"
+            type="button"
+            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 font-extrabold text-base shadow-sm border border-amber-500/40 transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="18" x="3" y="3" rx="3"></rect>
+              <path d="M8 8h.01"></path>
+              <path d="M16 8h.01"></path>
+              <path d="M12 12h.01"></path>
+              <path d="M8 16h.01"></path>
+              <path d="M16 16h.01"></path>
+            </svg>
+            <span>隨機抽一個日子</span>
+          </button>
+
+          <button
+            id="rerollCourseBtn"
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-bold text-sm border border-slate-200 transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+              <path d="M16 16h5v5"></path>
+            </svg>
+            <span>換一組課程</span>
+          </button>
+        </div>
       </div>
 
-      <!-- 極簡月曆格線（無任何台語標註） -->
-      <div class="border border-slate-200 rounded-xl overflow-hidden">
-        <!-- 星期標頭：日、一、二、三、四、五、六 -->
-        <div class="grid grid-cols-7 bg-slate-100 border-b border-slate-200 text-center">
-          <div class="py-2.5 text-base sm:text-lg font-bold text-rose-600">日</div>
-          <div class="py-2.5 text-base sm:text-lg font-bold text-slate-700">一</div>
-          <div class="py-2.5 text-base sm:text-lg font-bold text-slate-700">二</div>
-          <div class="py-2.5 text-base sm:text-lg font-bold text-slate-700">三</div>
-          <div class="py-2.5 text-base sm:text-lg font-bold text-slate-700">四</div>
-          <div class="py-2.5 text-base sm:text-lg font-bold text-slate-700">五</div>
-          <div class="py-2.5 text-base sm:text-lg font-bold text-emerald-700">六</div>
-        </div>
-
-        <!-- 日期數字格子（由 JS 動態產生 2026年12月 1～31日） -->
-        <div id="calendarGrid" class="grid grid-cols-7 bg-white divide-x divide-y divide-slate-100"></div>
+      <!-- 星期標題（簡潔版，無台語標註） -->
+      <div class="grid grid-cols-7 border-t border-l border-r border-slate-200 rounded-t-xl overflow-hidden bg-slate-50">
+        <div class="py-2.5 text-center text-sm sm:text-base font-bold text-rose-600">日</div>
+        <div class="py-2.5 text-center text-sm sm:text-base font-bold text-slate-600">一</div>
+        <div class="py-2.5 text-center text-sm sm:text-base font-bold text-slate-600">二</div>
+        <div class="py-2.5 text-center text-sm sm:text-base font-bold text-slate-600">三</div>
+        <div class="py-2.5 text-center text-sm sm:text-base font-bold text-slate-600">四</div>
+        <div class="py-2.5 text-center text-sm sm:text-base font-bold text-slate-600">五</div>
+        <div class="py-2.5 text-center text-sm sm:text-base font-bold text-emerald-700">六</div>
       </div>
+
+      <!-- 日期格子容器 -->
+      <div
+        id="calendarGrid"
+        class="grid grid-cols-7 border border-slate-200 rounded-b-xl overflow-hidden divide-x divide-y divide-slate-200 bg-white"
+      ></div>
     </section>
 
-    <!-- 三句台語練習句區塊 -->
-    <section class="relative bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-7">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h3 class="text-base font-bold text-slate-500 tracking-wide">
-          台語句型練習（深綠／深紅詞組交替對齊）
-        </h3>
+    <!-- 三句台語練習顯示區 -->
+    <section class="relative bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
         <div class="flex items-center gap-2">
-          <button
-            id="rerollCoursesBtn"
-            type="button"
-            class="inline-flex items-center gap-1.5 text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] px-3.5 py-1.5 rounded-lg transition cursor-pointer"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-              <path d="M3 3v5h5"></path>
-            </svg>
-            換一組課程
-          </button>
-          <button
-            id="revealTempBtn"
-            type="button"
-            class="hidden text-sm font-bold text-amber-700 bg-amber-100 hover:bg-amber-200 px-3.5 py-1.5 rounded-lg transition cursor-pointer"
-          >
-            顯示解答
-          </button>
+          <span class="inline-block w-3.5 h-3.5 rounded-sm bg-yellow-300 border border-amber-400"></span>
+          <h3 class="text-base sm:text-lg font-bold text-slate-800">
+            台語練習句（今仔日、昨昏、明仔載）
+          </h3>
+        </div>
+        <div class="flex items-center gap-3 text-xs sm:text-sm font-semibold">
+          <span class="inline-flex items-center gap-1 text-emerald-800">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-700"></span>詞組色 1
+          </span>
+          <span class="inline-flex items-center gap-1 text-red-800">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-700"></span>詞組色 2
+          </span>
         </div>
       </div>
 
-      <!-- 句子容器 -->
-      <div id="sentencesContainer" class="space-y-5 transition-all duration-200">
-        <!-- 由 JS 渲染三句話 -->
-      </div>
+      <!-- 三句話容器 -->
+      <div id="sentencesContainer" class="space-y-4"></div>
 
       <!-- 口說測驗遮罩層 -->
       <div
         id="quizMaskOverlay"
-        class="hidden absolute inset-0 bg-white/90 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-6 text-center z-10"
+        class="hidden absolute inset-0 bg-slate-900/92 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20 cursor-pointer transition"
       >
-        <p class="text-xl sm:text-2xl font-bold text-slate-700 mb-2">
-          請先看月曆，試著用台語說出三句話！
+        <p class="text-white text-xl sm:text-2xl font-extrabold mb-2">
+          請看月曆上的螢光筆日期，用台語唸出三句話！
         </p>
-        <p class="text-sm text-slate-500 mb-5">
-          （今仔日、昨昏、明仔載是幾月初幾、拜幾、有啥物課？）
+        <p class="text-slate-300 text-sm sm:text-base mb-5">
+          唸完後點擊此處即可揭曉漢字與台羅解答
         </p>
-        <button
-          id="revealMaskBtn"
-          type="button"
-          class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-base px-6 py-2.5 rounded-xl shadow transition cursor-pointer"
-        >
-          點此揭曉解答
-        </button>
+        <span class="px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-sm shadow">
+          顯示解答
+        </span>
       </div>
     </section>
 
-    <!-- 頁尾收合式完整句庫（30天全部文本，排除12/31） -->
+    <!-- 頁尾收合式完整句庫（29天全部文本，排除12/1與12/31） -->
     <footer class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
       <button
         id="toggleBankBtn"
@@ -277,41 +254,46 @@
         class="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-slate-50 transition cursor-pointer"
       >
         <span class="text-base font-bold text-slate-700">
-          檢視全部 30 天完整句庫文本（2026年12月1日～30日）
+          檢視「課名」與全部 29 天完整句庫文本（2026年12月2日～30日）
         </span>
         <svg id="bankChevron" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="m6 9 6 6 6-6"></path>
         </svg>
       </button>
 
-      <div id="bankContent" class="hidden border-t border-slate-200 p-5 bg-slate-50/70">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+      <div id="bankContent" class="hidden border-t border-slate-200 p-5 bg-slate-50/70 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <p class="text-sm text-slate-600">
-            包含「課名」對照表，以及 30 天日期句型（不含隨機課名，含跨月 11月30，已排除 12月31日）。
+            包含「課名」對照表，以及 29 天純日期句型（不含隨機課名，已排除 12 月 1 日與 12 月 31 日）。
           </p>
           <button
             id="copyBankBtn"
             type="button"
-            class="inline-flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition cursor-pointer shrink-0"
+            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-bold transition cursor-pointer shrink-0"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
               <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
             </svg>
-            一鍵複製全部文本
+            <span>一鍵複製全部句庫與課名</span>
           </button>
         </div>
 
-        <!-- 獨立欄位：課名 -->
-        <div class="bg-white border border-slate-200 rounded-xl p-4 mb-4 shadow-xs">
-          <h4 class="font-bold text-slate-800 mb-2.5 text-sm sm:text-base">課名</h4>
-          <div id="courseBankList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm"></div>
+        <!-- 「課名」對照表區塊 -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <h4 class="text-base font-extrabold text-slate-800 mb-3">課名</h4>
+          <div id="courseBankGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
 
-        <div id="bankList" class="space-y-3 max-h-[28rem] overflow-y-auto pr-1 text-sm"></div>
+        <!-- 29 天純日期句庫區塊 -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <h4 class="text-base font-extrabold text-slate-800 mb-3">
+            2026年12月 全部 29 天日期句庫（12月2日～30日）
+          </h4>
+          <div id="sentenceBankList" class="divide-y divide-slate-200 text-sm"></div>
+        </div>
       </div>
     </footer>
-
   </div>
 
   <!-- 輕量提示訊息（Toast） -->
@@ -319,337 +301,388 @@
     id="toast"
     class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"
   >
-    已複製全部 30 天句庫文本！
+    已複製全部 29 天句庫文本與課名！
   </div>
 
   <script>
+    'use strict';
+
+    /* ============================================================
+       資料定義：台語日期、星期、8 種常見國中課程與週末用語
+       ============================================================ */
+
     /**
-     * 強制將所有台羅小寫 l 轉為大寫 L，增加視覺區別度
-     * @param {string} str
-     * @returns {string}
+     * 將台羅字串中的所有小寫 l 統一轉換為大寫 L，提升課堂閱讀區別度
+     * @param {string} str - 原始台羅字串
+     * @returns {string} 轉換後的台羅字串
      */
     function formatTailo(str) {
-      return str.replace(/l/g, 'L');
+      return String(str).replace(/l/g, 'L');
     }
 
-    /**
-     * 教育部台羅（Tâi-lô）與漢字嚴格對照字典
-     */
-    const MONTH_MAP = {
-      11: { hanji: '11月', tailo: 'tsa̍p-it-gue̍h' },
-      12: { hanji: '12月', tailo: 'tsa̍p-jī-gue̍h' },
-      1:  { hanji: '1月',  tailo: 'it-gue̍h' }
+    // 1～31 日的台羅發音（1～10 號加「初 tshe-」，11～31 號不加「初」）
+    const DAY_TAILO_MAP = {
+      1: 'tshe-it',
+      2: 'tshe-jī',
+      3: 'tshe-sann',
+      4: 'tshe-sì',
+      5: 'tshe-gōo',
+      6: 'tshe-la̍k',
+      7: 'tshe-tshit',
+      8: 'tshe-peh',
+      9: 'tshe-káu',
+      10: 'tshe-tsa̍p',
+      11: 'tsa̍p-it',
+      12: 'tsa̍p-jī',
+      13: 'tsa̍p-sann',
+      14: 'tsa̍p-sì',
+      15: 'tsa̍p-gōo',
+      16: 'tsa̍p-la̍k',
+      17: 'tsa̍p-tshit',
+      18: 'tsa̍p-peh',
+      19: 'tsa̍p-káu',
+      20: 'jī-tsa̍p',
+      21: 'jī-tsa̍p-it',
+      22: 'jī-tsa̍p-jī',
+      23: 'jī-tsa̍p-sann',
+      24: 'jī-tsa̍p-sì',
+      25: 'jī-tsa̍p-gōo',
+      26: 'jī-tsa̍p-la̍k',
+      27: 'jī-tsa̍p-tshit',
+      28: 'jī-tsa̍p-peh',
+      29: 'jī-tsa̍p-káu',
+      30: 'sann-tsa̍p',
+      31: 'sann-tsa̍p-it'
     };
 
-    // 1～10號必須加「初」，11～31號不加「初」也不加「號」（所有小寫 l 改為大寫 L）
-    const DAY_MAP = {
-      1:  { hanji: '初1',  tailo: 'tshe-it' },
-      2:  { hanji: '初2',  tailo: 'tshe-jī' },
-      3:  { hanji: '初3',  tailo: 'tshe-sann' },
-      4:  { hanji: '初4',  tailo: 'tshe-sì' },
-      5:  { hanji: '初5',  tailo: 'tshe-gōo' },
-      6:  { hanji: '初6',  tailo: 'tshe-La̍k' },
-      7:  { hanji: '初7',  tailo: 'tshe-tshit' },
-      8:  { hanji: '初8',  tailo: 'tshe-peh' },
-      9:  { hanji: '初9',  tailo: 'tshe-káu' },
-      10: { hanji: '初10', tailo: 'tshe-tsa̍p' },
-      11: { hanji: '11',   tailo: 'tsa̍p-it' },
-      12: { hanji: '12',   tailo: 'tsa̍p-jī' },
-      13: { hanji: '13',   tailo: 'tsa̍p-sann' },
-      14: { hanji: '14',   tailo: 'tsa̍p-sì' },
-      15: { hanji: '15',   tailo: 'tsa̍p-gōo' },
-      16: { hanji: '16',   tailo: 'tsa̍p-La̍k' },
-      17: { hanji: '17',   tailo: 'tsa̍p-tshit' },
-      18: { hanji: '18',   tailo: 'tsa̍p-peh' },
-      19: { hanji: '19',   tailo: 'tsa̍p-káu' },
-      20: { hanji: '20',   tailo: 'jī-tsa̍p' },
-      21: { hanji: '21',   tailo: 'jī-tsa̍p-it' },
-      22: { hanji: '22',   tailo: 'jī-tsa̍p-jī' },
-      23: { hanji: '23',   tailo: 'jī-tsa̍p-sann' },
-      24: { hanji: '24',   tailo: 'jī-tsa̍p-sì' },
-      25: { hanji: '25',   tailo: 'jī-tsa̍p-gōo' },
-      26: { hanji: '26',   tailo: 'jī-tsa̍p-La̍k' },
-      27: { hanji: '27',   tailo: 'jī-tsa̍p-tshit' },
-      28: { hanji: '28',   tailo: 'jī-tsa̍p-peh' },
-      29: { hanji: '29',   tailo: 'jī-tsa̍p-káu' },
-      30: { hanji: '30',   tailo: 'sann-tsa̍p' },
-      31: { hanji: '31',   tailo: 'sann-tsa̍p-it' }
-    };
-
-    // 星期對照（0 = 週日為「禮拜 Lé-pài」, 6 = 週六為「拜六 pài-La̍k」）
+    // 星期對照表（0=星期日為「禮拜 Lé-pài」）
     const WEEKDAY_MAP = {
-      0: { hanji: '禮拜', tailo: 'Lé-pài' },
-      1: { hanji: '拜一', tailo: 'pài-it' },
-      2: { hanji: '拜二', tailo: 'pài-jī' },
-      3: { hanji: '拜三', tailo: 'pài-sann' },
-      4: { hanji: '拜四', tailo: 'pài-sì' },
-      5: { hanji: '拜五', tailo: 'pài-gōo' },
-      6: { hanji: '拜六', tailo: 'pài-La̍k' }
+      0: { hanzi: '禮拜', tailo: 'lé-pài' },
+      1: { hanzi: '拜一', tailo: 'pài-it' },
+      2: { hanzi: '拜二', tailo: 'pài-jī' },
+      3: { hanzi: '拜三', tailo: 'pài-sann' },
+      4: { hanzi: '拜四', tailo: 'pài-sì' },
+      5: { hanzi: '拜五', tailo: 'pài-gōo' },
+      6: { hanzi: '拜六', tailo: 'pài-la̍k' }
     };
 
-    // 8 種常見國中課程（所有小寫 l 均轉為大寫 L）
+    // 8 種常見國中課程（已將英文課更新為英語課）
     const COURSES = [
-      { hanji: '地理課', tailo: 'tē-Lí-khò' },
-      { hanji: '歷史課', tailo: 'Li̍k-sú-khò' },
-      { hanji: '國文課', tailo: 'kok-bûn-khò' },
-      { hanji: '英語課', tailo: 'ing-gí-khò' },
-      { hanji: '數學課', tailo: 'sòo-ha̍k-khò' },
-      { hanji: '體育課', tailo: 'thé-io̍k-khò' },
-      { hanji: '音樂課', tailo: 'im-ga̍k-khò' },
-      { hanji: '美術課', tailo: 'bí-su̍t-khò' }
+      { hanzi: '地理課', tailo: 'tē-lí-khò' },
+      { hanzi: '歷史課', tailo: 'li̍k-sú-khò' },
+      { hanzi: '國文課', tailo: 'kok-bûn-khò' },
+      { hanzi: '英語課', tailo: 'ing-gí-khò' },
+      { hanzi: '數學課', tailo: 'sòo-ha̍k-khò' },
+      { hanzi: '體育課', tailo: 'thé-io̍k-khò' },
+      { hanzi: '音樂課', tailo: 'im-ga̍k-khò' },
+      { hanzi: '美術課', tailo: 'bí-su̍t-khò' }
     ];
 
-    // 應用程式狀態
-    let currentDay = 9; // 初始預設選中 2026年12月9日
-    let currentCourses = []; // 儲存目前三句不重複的課程
-    let currentWeekendCramPick = 0; // 同時出現週六與週日時，隨機決定哪一天顯示「愛補習」（0 或 1）
-    let isRolling = false;
-    let quizMode = false;
-    let fullBankPlainText = '';
+    // 週末專用詞組
+    const WEEKEND_NO_CLASS = [
+      { hanzi: '毋免', tailo: 'm̄-bián' },
+      { hanzi: '上課', tailo: 'siōng-khò' }
+    ];
+    const WEEKEND_CRAM = [
+      { hanzi: '愛', tailo: 'ài' },
+      { hanzi: '補習', tailo: 'póo-si̍p' }
+    ];
 
-    // DOM 元素參照
+    /* ============================================================
+       應用程式狀態與 DOM 參考
+       ============================================================ */
+
+    const YEAR = 2026;
+    const MONTH_INDEX = 11; // JavaScript 月份 11 代表 12 月
+    const MIN_DAY = 2;      // 排除 12/1（避免前一日出現十一月）
+    const MAX_DAY = 30;     // 排除 12/31（避免次日出現正月/一月）
+
+    let currentDay = 9;                // 預設選中 12 月 9 日
+    let currentCourses = [];           // 當前三句分配的 3 個不重複課程
+    let currentWeekendCramPick = 0;    // 若同時出現週六與週日，隨機決定哪一天改為「愛補習」(0 或 1)
+    let isRolling = false;             // 是否正在執行隨機抽籤動畫
+    let quizMode = false;              // 是否啟用口說測驗遮罩模式
+    let plainTextBank = '';            // 供一鍵複製的純文字句庫
+    let toastTimer = null;
+
     const calendarGrid = document.getElementById('calendarGrid');
     const sentencesContainer = document.getElementById('sentencesContainer');
     const randomBtn = document.getElementById('randomBtn');
-    const rerollCoursesBtn = document.getElementById('rerollCoursesBtn');
-    const quizModeToggle = document.getElementById('quizModeToggle');
+    const rerollCourseBtn = document.getElementById('rerollCourseBtn');
+    const quizModeBtn = document.getElementById('quizModeBtn');
+    const quizModeLabel = document.getElementById('quizModeLabel');
     const quizMaskOverlay = document.getElementById('quizMaskOverlay');
-    const revealMaskBtn = document.getElementById('revealMaskBtn');
-    const revealTempBtn = document.getElementById('revealTempBtn');
     const toggleBankBtn = document.getElementById('toggleBankBtn');
     const bankContent = document.getElementById('bankContent');
     const bankChevron = document.getElementById('bankChevron');
-    const courseBankList = document.getElementById('courseBankList');
-    const bankList = document.getElementById('bankList');
     const copyBankBtn = document.getElementById('copyBankBtn');
-    const toast = document.getElementById('toast');
+    const courseBankGrid = document.getElementById('courseBankGrid');
+    const sentenceBankList = document.getElementById('sentenceBankList');
+    const toastEl = document.getElementById('toast');
+
+    /* ============================================================
+       核心邏輯函式
+       ============================================================ */
 
     /**
-     * 從 8 門國中課程中隨機抽出 3 個完全不重複的課程（Fisher-Yates 洗牌）
-     * @returns {Array<{hanji: string, tailo: string}>}
+     * 取得日期的漢字表示（1～10 號加「初」，11～31 號不加「初」）
+     * @param {number} day - 1～31
+     * @returns {string}
+     */
+    function getDayHanzi(day) {
+      return day <= 10 ? `初${day}` : `${day}`;
+    }
+
+    /**
+     * 取得日期的台羅表示（套用全面大寫 L 規則）
+     * @param {number} day - 1～31
+     * @returns {string}
+     */
+    function getDayTailo(day) {
+      return formatTailo(DAY_TAILO_MAP[day]);
+    }
+
+    /**
+     * 從 8 門國中課程中隨機抽出 3 個完全不重複的課程
+     * @returns {Array<{hanzi: string, tailo: string}>}
      */
     function pickThreeDistinctCourses() {
-      const pool = COURSES.slice();
+      const pool = [...COURSES];
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        const temp = pool[i];
-        pool[i] = pool[j];
-        pool[j] = temp;
+        [pool[i], pool[j]] = [pool[j], pool[i]];
       }
       return pool.slice(0, 3);
     }
 
     /**
-     * 取得指定日期（2026年12月 selectedDay 日）的「今仔日、昨昏、明仔載」資料
-     * @param {number} selectedDay - 1～30
-     * @returns {Array<object>}
+     * 根據選定的 12 月日期（2～30），產生今仔日、昨昏、明仔載三筆結構化句型資料
+     * @param {number} day - 2～30
+     * @param {Array<{hanzi: string, tailo: string}>|null} courses - 若傳入 3 個課程則加上句尾課名/週末語
+     * @returns {Array<Object>}
      */
-    function getThreeDaysData(selectedDay) {
-      const baseDate = new Date(2026, 11, selectedDay); // 月份 0-indexed：11 代表 12 月
-      const yesterday = new Date(2026, 11, selectedDay - 1);
-      const tomorrow = new Date(2026, 11, selectedDay + 1);
-
-      const specs = [
-        { label: '(1)', subjectHanji: '今仔日', subjectTailo: formatTailo('Kin-á-ji̍t'), date: baseDate },
-        { label: '(2)', subjectHanji: '昨昏',   subjectTailo: formatTailo('Tsa̋ng'),      date: yesterday },
-        { label: '(3)', subjectHanji: '明仔載', subjectTailo: formatTailo('Bîn-á-tsài'), date: tomorrow }
+    function getThreeDaysData(day, courses) {
+      const definitions = [
+        { num: '(1)', label: '今仔日', timeHanzi: '今仔日', timeTailo: 'Kin-á-ji̍t', targetDay: day },
+        { num: '(2)', label: '昨昏',   timeHanzi: '昨昏',   timeTailo: 'Tsa̋ng',     targetDay: day - 1 },
+        { num: '(3)', label: '明仔載', timeHanzi: '明仔載', timeTailo: 'Bîn-á-tsài', targetDay: day + 1 }
       ];
 
-      return specs.map((spec) => {
-        const monthNum = spec.date.getMonth() + 1;
-        const dayNum = spec.date.getDate();
-        const weekdayNum = spec.date.getDay(); // 0=日, 6=六
-        const monthInfo = MONTH_MAP[monthNum];
-        const dayInfo = DAY_MAP[dayNum];
-        const weekdayInfo = WEEKDAY_MAP[weekdayNum];
+      // 找出這三句中屬於週末（星期六 dow=6 或星期日 dow=0）的索引清單
+      const weekendIndices = [];
+      definitions.forEach((def, idx) => {
+        const dow = new Date(YEAR, MONTH_INDEX, def.targetDay).getDay();
+        if (dow === 0 || dow === 6) {
+          weekendIndices.push(idx);
+        }
+      });
+
+      // 若三句中同時出現星期六與星期日（共 2 天週末），依 currentWeekendCramPick 決定哪一天變成「愛補習」
+      const cramSentenceIndex =
+        weekendIndices.length === 2
+          ? weekendIndices[currentWeekendCramPick % 2]
+          : -1;
+
+      return definitions.map((def, idx) => {
+        const dateObj = new Date(YEAR, MONTH_INDEX, def.targetDay);
+        const dow = dateObj.getDay();
+        const weekdayInfo = WEEKDAY_MAP[dow];
+        const isWeekend = dow === 0 || dow === 6;
+
+        // 建立詞組陣列（以空格為單位，供深綠/深紅交替排版）
+        const tokens = [
+          { hanzi: def.timeHanzi, tailo: formatTailo(def.timeTailo) },
+          { hanzi: '是', tailo: 'sī' },
+          { hanzi: '12月', tailo: formatTailo('tsa̍p-jī-gue̍h') },
+          { hanzi: getDayHanzi(def.targetDay), tailo: getDayTailo(def.targetDay), punctAfter: '，' },
+          { hanzi: weekdayInfo.hanzi, tailo: formatTailo(weekdayInfo.tailo), punctAfter: courses ? '，' : '。' }
+        ];
+
+        // 加上句尾：平日接「有○○課」，週末接「毋免上課」或（雙週末隨機一天）「愛補習」
+        if (courses) {
+          if (isWeekend) {
+            const weekendPair = idx === cramSentenceIndex ? WEEKEND_CRAM : WEEKEND_NO_CLASS;
+            tokens.push({ hanzi: weekendPair[0].hanzi, tailo: formatTailo(weekendPair[0].tailo) });
+            tokens.push({
+              hanzi: weekendPair[1].hanzi,
+              tailo: formatTailo(weekendPair[1].tailo),
+              punctAfter: '。'
+            });
+          } else {
+            const course = courses[idx];
+            tokens.push({ hanzi: '有', tailo: 'ū' });
+            tokens.push({
+              hanzi: course.hanzi,
+              tailo: formatTailo(course.tailo),
+              punctAfter: '。'
+            });
+          }
+        }
+
+        // 組合純文字漢字與純文字台羅（用於句庫顯示與複製）
+        const plainHanzi = tokens.map((t) => `${t.hanzi}${t.punctAfter || ''}`).join('');
+        const plainTailo = tokens.map((t) => t.tailo).join(' ');
 
         return {
-          label: spec.label,
-          subjectHanji: spec.subjectHanji,
-          subjectTailo: spec.subjectTailo,
-          monthHanji: monthInfo.hanji,
-          monthTailo: formatTailo(monthInfo.tailo),
-          dayHanji: dayInfo.hanji,
-          dayTailo: formatTailo(dayInfo.tailo),
-          weekdayHanji: weekdayInfo.hanji,
-          weekdayTailo: formatTailo(weekdayInfo.tailo),
-          isWeekend: weekdayNum === 0 || weekdayNum === 6
+          num: def.num,
+          label: def.label,
+          isToday: idx === 0,
+          tokens,
+          plainHanzi,
+          plainTailo
         };
       });
     }
 
+    /* ============================================================
+       畫面渲染函式
+       ============================================================ */
+
     /**
      * 繪製極簡 2026 年 12 月月曆（無任何台語標註）
-     * 2026年12月1日為星期二，共 31 天；12月31日鎖定為不可抽選
+     * 2026 年 12 月 1 日為星期二，共 31 天；12/1 與 12/31 鎖定不可抽選
      */
     function renderCalendar() {
       calendarGrid.innerHTML = '';
-      const firstDayOfWeek = new Date(2026, 11, 1).getDay(); // 2（星期二）
+      const firstDayOfWeek = new Date(YEAR, MONTH_INDEX, 1).getDay(); // 2（星期二）
       const daysInMonth = 31;
 
-      // 月初空白格
+      // 月初空白格（週日、週一）
       for (let i = 0; i < firstDayOfWeek; i++) {
         const emptyCell = document.createElement('div');
-        emptyCell.className = 'h-14 sm:h-16 bg-slate-50/50';
+        emptyCell.className = 'h-14 sm:h-16 bg-slate-50/60';
         calendarGrid.appendChild(emptyCell);
       }
 
       // 1～31 日格子
       for (let day = 1; day <= daysInMonth; day++) {
-        const dateObj = new Date(2026, 11, day);
-        const dow = dateObj.getDay();
-        const isLocked31 = day === 31;
+        const dow = new Date(YEAR, MONTH_INDEX, day).getDay();
+        const isLocked = day < MIN_DAY || day > MAX_DAY;
 
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.dataset.day = String(day);
         btn.textContent = String(day);
 
-        let textColor = 'text-slate-800';
-        if (dow === 0) textColor = 'text-rose-600';
-        if (dow === 6) textColor = 'text-emerald-700';
-
-        if (isLocked31) {
+        if (isLocked) {
           btn.disabled = true;
-          btn.title = '為避免次日跨入正月（一月）造成混淆，不列入抽籤';
-          btn.className = 'h-14 sm:h-16 flex items-center justify-center text-xl sm:text-2xl font-semibold text-slate-300 bg-slate-50/70 cursor-not-allowed select-none';
+          btn.title =
+            day === 1
+              ? '為避免前一日跨入十一月造成混淆，不列入抽籤'
+              : '為避免次日跨入正月（一月）造成混淆，不列入抽籤';
+          btn.className =
+            'h-14 sm:h-16 flex items-center justify-center text-xl sm:text-2xl font-semibold text-slate-300 bg-slate-50/70 cursor-not-allowed select-none';
         } else {
-          btn.className = `calendar-day-btn h-14 sm:h-16 flex items-center justify-center text-xl sm:text-2xl font-bold ${textColor} hover:bg-amber-50 transition cursor-pointer select-none focus:outline-none`;
+          let textColor = 'text-slate-800';
+          if (dow === 0) textColor = 'text-rose-600';
+          if (dow === 6) textColor = 'text-emerald-700';
+
+          btn.className = `h-14 sm:h-16 flex items-center justify-center text-xl sm:text-2xl font-bold ${textColor} hover:bg-amber-50/70 transition cursor-pointer select-none`;
           btn.addEventListener('click', () => {
-            if (isRolling) return;
-            selectDate(day);
+            if (!isRolling) {
+              selectDate(day);
+            }
           });
         }
 
         calendarGrid.appendChild(btn);
       }
 
-      // 月尾補足整列空白格（維持網格整齊）
+      // 補齊月底空白格使格線整齊
       const totalCells = firstDayOfWeek + daysInMonth;
-      const remainder = totalCells % 7;
-      if (remainder !== 0) {
-        const trailing = 7 - remainder;
-        for (let i = 0; i < trailing; i++) {
-          const emptyCell = document.createElement('div');
-          emptyCell.className = 'h-14 sm:h-16 bg-slate-50/50';
-          calendarGrid.appendChild(emptyCell);
-        }
+      const trailingEmpty = (7 - (totalCells % 7)) % 7;
+      for (let i = 0; i < trailingEmpty; i++) {
+        const emptyCell = document.createElement('div');
+        emptyCell.className = 'h-14 sm:h-16 bg-slate-50/60';
+        calendarGrid.appendChild(emptyCell);
       }
     }
 
     /**
-     * 更新月曆上的黃色螢光筆高亮標記
-     * @param {number} targetDay - 1～30
-     * @param {boolean} rolling - 是否為抽籤動畫過渡狀態
+     * 更新月曆上的螢光筆高亮標記
+     * @param {number} day - 要標記的日期
+     * @param {boolean} isPreview - true 代表抽籤跳動中的淡黃預覽
      */
-    function updateCalendarHighlight(targetDay, rolling) {
-      const buttons = calendarGrid.querySelectorAll('.calendar-day-btn');
+    function updateCalendarHighlight(day, isPreview) {
+      const buttons = calendarGrid.querySelectorAll('button[data-day]');
       buttons.forEach((btn) => {
-        btn.classList.remove('highlighter-active', 'highlighter-rolling');
-        if (Number(btn.dataset.day) === targetDay) {
-          btn.classList.add(rolling ? 'highlighter-rolling' : 'highlighter-active');
+        btn.classList.remove('highlighter-active', 'highlighter-preview', 'text-slate-950');
+        const btnDay = Number(btn.dataset.day);
+        if (btnDay === day) {
+          btn.classList.add(isPreview ? 'highlighter-preview' : 'highlighter-active');
+          if (!isPreview) {
+            btn.classList.add('text-slate-950');
+          }
         }
       });
     }
 
     /**
-     * 渲染下方三句台語練習句（含 ruby 羅馬字對齊與深綠／深紅詞組交替配色）
-     * @param {number} selectedDay - 1～30
-     * @param {Array<{hanji: string, tailo: string}>} courses - 3 個不重複的課程
+     * 將三句話以 <ruby> 對齊與深綠/深紅交替顏色渲染到主畫面
+     * @param {number} day - 2～30
+     * @param {Array<{hanzi: string, tailo: string}>} courses - 3 個不重複課程
      */
-    function renderSentences(selectedDay, courses) {
-      const rows = getThreeDaysData(selectedDay);
+    function renderSentences(day, courses) {
+      const items = getThreeDaysData(day, courses);
       sentencesContainer.innerHTML = '';
 
-      // 找出三句中屬於星期六或星期日的索引；若同時出現兩天（抽中禮拜六或禮拜日），隨機讓其中一天變為「愛補習」
-      const weekendIndices = rows
-        .map((r, i) => (r.isWeekend ? i : -1))
-        .filter((i) => i !== -1);
-      const cramRowIndex = weekendIndices.length === 2
-        ? weekendIndices[currentWeekendCramPick % 2]
-        : -1;
-
-      rows.forEach((row, idx) => {
-        const course = courses[idx] || COURSES[idx];
-
-        // 若同時出現週六與週日，其中隨機一天顯示「愛補習 ài póo-si̍p」，另一天顯示「毋免上課 m̄-bián siōng-khò」；平日則顯示隨機課程
-        let courseTokens;
-        if (row.isWeekend) {
-          courseTokens = idx === cramRowIndex
-            ? [
-                { type: 'word', hanji: '愛',   tailo: formatTailo('ài') },
-                { type: 'word', hanji: '補習', tailo: formatTailo('póo-si̍p') }
-              ]
-            : [
-                { type: 'word', hanji: '毋免', tailo: formatTailo('m̄-bián') },
-                { type: 'word', hanji: '上課', tailo: formatTailo('siōng-khò') }
-              ];
-        } else {
-          courseTokens = [
-            { type: 'word', hanji: '有',         tailo: 'ū' },
-            { type: 'word', hanji: course.hanji, tailo: formatTailo(course.tailo) }
-          ];
-        }
-
-        const tokens = [
-          { type: 'word',  hanji: row.subjectHanji, tailo: row.subjectTailo },
-          { type: 'word',  hanji: '是',             tailo: 'sī' },
-          { type: 'word',  hanji: row.monthHanji,   tailo: row.monthTailo },
-          { type: 'word',  hanji: row.dayHanji,     tailo: row.dayTailo },
-          { type: 'punct', text: '，' },
-          { type: 'word',  hanji: row.weekdayHanji, tailo: row.weekdayTailo },
-          { type: 'punct', text: '，' },
-          ...courseTokens,
-          { type: 'punct', text: '。' }
-        ];
-
+      items.forEach((item) => {
         const card = document.createElement('div');
-        card.className = 'animate-sentence flex flex-wrap items-end bg-slate-50/90 border border-slate-200/80 rounded-xl px-4 py-3.5 sm:px-5 sm:py-4';
+        card.className = item.isToday
+          ? 'rounded-2xl border-2 border-amber-300 bg-amber-50/55 px-4 py-4 sm:px-5 sm:py-5'
+          : 'rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-4 sm:px-5 sm:py-5';
 
-        // 序號標籤 (1) (2) (3)
+        const row = document.createElement('div');
+        row.className = 'flex items-start gap-3';
+
+        // 序號徽章 (1) (2) (3)
         const badge = document.createElement('span');
-        badge.className = 'inline-flex items-center justify-center text-base sm:text-lg font-extrabold text-slate-500 mr-2 mb-1.5 select-none';
-        badge.textContent = row.label;
-        card.appendChild(badge);
+        badge.className = item.isToday
+          ? 'mt-5 sm:mt-6 shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-amber-300 text-slate-950 font-black text-sm sm:text-base'
+          : 'mt-5 sm:mt-6 shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 font-bold text-sm sm:text-base';
+        badge.textContent = item.num;
 
-        // 依「詞組」深綠／深紅交替上色，強化視覺斷詞區隔
-        let wordColorIndex = 0;
-        tokens.forEach((token) => {
-          if (token.type === 'word') {
-            const colorClass = wordColorIndex % 2 === 0 ? 'tone-green' : 'tone-red';
-            wordColorIndex += 1;
+        // 詞組彈性排列區（每個詞組以深綠/深紅交替）
+        const tokensWrap = document.createElement('div');
+        tokensWrap.className = 'flex flex-wrap items-end leading-none';
 
-            const ruby = document.createElement('ruby');
-            ruby.className = `taigi-ruby ${colorClass}`;
+        item.tokens.forEach((token, tokenIdx) => {
+          const ruby = document.createElement('ruby');
+          const colorClass = tokenIdx % 2 === 0 ? 'token-green' : 'token-red';
+          ruby.className = `tailo-ruby ${colorClass}`;
 
-            const hanjiSpan = document.createElement('span');
-            hanjiSpan.className = 'hanji';
-            hanjiSpan.textContent = token.hanji;
+          const hanziSpan = document.createElement('span');
+          hanziSpan.className = 'hanzi';
+          hanziSpan.textContent = token.hanzi;
 
-            const rt = document.createElement('rt');
-            rt.textContent = token.tailo;
+          const rt = document.createElement('rt');
+          rt.textContent = token.tailo;
 
-            ruby.appendChild(hanjiSpan);
-            ruby.appendChild(rt);
-            card.appendChild(ruby);
-          } else {
+          ruby.appendChild(hanziSpan);
+          ruby.appendChild(rt);
+          tokensWrap.appendChild(ruby);
+
+          if (token.punctAfter) {
             const punct = document.createElement('span');
-            punct.className = 'taigi-punct';
-            punct.textContent = token.text;
-            card.appendChild(punct);
+            punct.className = 'punct-mark';
+            punct.textContent = token.punctAfter;
+            tokensWrap.appendChild(punct);
           }
         });
 
+        row.appendChild(badge);
+        row.appendChild(tokensWrap);
+        card.appendChild(row);
         sentencesContainer.appendChild(card);
       });
     }
 
     /**
      * 選取指定日期：更新螢光筆標記、重新抽出 3 個不重複課程並渲染句子
-     * @param {number} day - 1～30
+     * @param {number} day - 2～30
      */
     function selectDate(day) {
-      if (day < 1 || day > 30) return;
+      if (day < MIN_DAY || day > MAX_DAY) return;
       currentDay = day;
       currentCourses = pickThreeDistinctCourses();
       currentWeekendCramPick = Math.floor(Math.random() * 2);
@@ -662,7 +695,7 @@
     }
 
     /**
-     * 維持目前日期不變，僅重新隨機抽換 3 個不重複課程（並重抽週末「愛補習」日期）
+     * 維持目前日期不變，僅重新隨機抽換 3 個不重複課程與週末「愛補習」抽籤
      */
     function rerollCoursesOnly() {
       if (isRolling) return;
@@ -676,7 +709,7 @@
     }
 
     /**
-     * 隨機抽一個日子（1～30日，排除12/31，且不重複抽到目前同一天）
+     * 隨機抽一個日子（2～30 日，排除 12/1 與 12/31，且不重複抽到目前同一天）
      */
     function pickRandomDate() {
       if (isRolling) return;
@@ -684,17 +717,17 @@
       randomBtn.disabled = true;
       randomBtn.classList.add('opacity-80');
 
-      // 產生目標日期（1～30 且不等於 currentDay）
+      const totalSelectable = MAX_DAY - MIN_DAY + 1; // 29 天
       let targetDay = currentDay;
       while (targetDay === currentDay) {
-        targetDay = Math.floor(Math.random() * 30) + 1;
+        targetDay = Math.floor(Math.random() * totalSelectable) + MIN_DAY;
       }
 
-      // 簡短流暢的抽籤跳動過渡
+      // 簡短流暢的抽籤跳動動畫
       let steps = 0;
       const totalSteps = 10;
       const interval = setInterval(() => {
-        const previewDay = Math.floor(Math.random() * 30) + 1;
+        const previewDay = Math.floor(Math.random() * totalSelectable) + MIN_DAY;
         updateCalendarHighlight(previewDay, true);
         steps += 1;
 
@@ -709,180 +742,202 @@
     }
 
     /**
-     * 建立頁尾「課名」對照表與全部 30 天純日期句庫（12月1日～30日，不含隨機課名）
+     * 建立頁尾「課名」對照表與全部 29 天純日期句庫（12月2日～30日，不含隨機課名）
      */
     function buildSentenceBank() {
-      courseBankList.innerHTML = '';
-      bankList.innerHTML = '';
       const lines = [];
 
+      // 1. 建立「課名」欄位（8 種課程 + 毋免上課 + 愛補習）
+      courseBankGrid.innerHTML = '';
       lines.push('=== 課名 ===');
-      COURSES.forEach((course, idx) => {
-        const tailo = formatTailo(course.tailo);
-        lines.push(`  ${idx + 1}. 有${course.hanji}｜ū ${tailo}`);
 
-        const item = document.createElement('div');
-        item.className = 'flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2';
-        item.innerHTML = `
-          <span class="font-bold text-slate-800">有${course.hanji}</span>
-          <span class="font-mono text-xs sm:text-sm text-emerald-800 font-semibold">ū ${tailo}</span>
-        `;
-        courseBankList.appendChild(item);
+      const allCourseEntries = [
+        ...COURSES.map((c) => ({
+          hanzi: c.hanzi,
+          tailo: formatTailo(c.tailo),
+          note: ''
+        })),
+        {
+          hanzi: '毋免上課',
+          tailo: formatTailo('m̄-bián siōng-khò'),
+          note: '星期六、日'
+        },
+        {
+          hanzi: '愛補習',
+          tailo: formatTailo('ài póo-si̍p'),
+          note: '星期六、日'
+        }
+      ];
+
+      allCourseEntries.forEach((item) => {
+        const chip = document.createElement('div');
+        chip.className =
+          'flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5';
+
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-1.5';
+
+        const hanziEl = document.createElement('span');
+        hanziEl.className = 'font-bold text-slate-900 text-base';
+        hanziEl.textContent = item.hanzi;
+        left.appendChild(hanziEl);
+
+        if (item.note) {
+          const noteEl = document.createElement('span');
+          noteEl.className = 'text-xs font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800';
+          noteEl.textContent = item.note;
+          left.appendChild(noteEl);
+        }
+
+        const tailoEl = document.createElement('span');
+        tailoEl.className = 'font-bold text-emerald-800 text-sm';
+        tailoEl.style.fontFamily = "'Noto Sans', sans-serif";
+        tailoEl.textContent = item.tailo;
+
+        chip.appendChild(left);
+        chip.appendChild(tailoEl);
+        courseBankGrid.appendChild(chip);
+
+        const noteText = item.note ? `（${item.note}）` : '';
+        lines.push(`${item.hanzi}${noteText}：${item.tailo}`);
       });
 
-      // 加上星期六、星期日專用的「毋免上課 m̄-bián siōng-khò」與「愛補習 ài póo-si̍p」
-      const noClassTailo = formatTailo('m̄-bián siōng-khò');
-      const cramClassTailo = formatTailo('ài póo-si̍p');
-      lines.push(`  ※ 毋免上課（星期六、日）｜${noClassTailo}`);
-      lines.push(`  ※ 愛補習（星期六、日）｜${cramClassTailo}`);
-
-      const noClassItem = document.createElement('div');
-      noClassItem.className = 'flex items-center justify-between bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-2';
-      noClassItem.innerHTML = `
-        <span class="font-bold text-amber-900">毋免上課（星期六、日）</span>
-        <span class="font-mono text-xs sm:text-sm text-amber-900 font-semibold">${noClassTailo}</span>
-      `;
-      courseBankList.appendChild(noClassItem);
-
-      const cramClassItem = document.createElement('div');
-      cramClassItem.className = 'flex items-center justify-between bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-2';
-      cramClassItem.innerHTML = `
-        <span class="font-bold text-amber-900">愛補習（星期六、日）</span>
-        <span class="font-mono text-xs sm:text-sm text-amber-900 font-semibold">${cramClassTailo}</span>
-      `;
-      courseBankList.appendChild(cramClassItem);
       lines.push('');
+      lines.push('=== 2026年12月 全部 29 天台語句庫（12月2日～30日） ===');
 
-      lines.push('=== 2026年12月 全部 30 天台語句庫（12月1日～30日） ===');
-      for (let day = 1; day <= 30; day++) {
-        const rows = getThreeDaysData(day);
-        lines.push(`【2026年12月${day}日】`);
+      // 2. 建立 29 天純日期句庫（12月2日～30日）
+      sentenceBankList.innerHTML = '';
+      for (let day = MIN_DAY; day <= MAX_DAY; day++) {
+        const three = getThreeDaysData(day, null); // 不含隨機課名
 
         const block = document.createElement('div');
-        block.className = 'bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs';
+        block.className = 'py-3.5 space-y-1.5';
 
-        const heading = document.createElement('div');
-        heading.className = 'font-bold text-slate-800 mb-2 text-sm';
-        heading.textContent = `2026年12月${day}日`;
-        block.appendChild(heading);
+        const title = document.createElement('div');
+        title.className = 'font-extrabold text-slate-800 text-sm';
+        title.textContent = `【12月${day}日】`;
+        block.appendChild(title);
 
-        const list = document.createElement('div');
-        list.className = 'space-y-1.5 text-slate-700';
+        lines.push(`【2026年12月${day}日】`);
 
-        rows.forEach((r) => {
-          const hanjiLine = `${r.label} ${r.subjectHanji}是${r.monthHanji}${r.dayHanji}，${r.weekdayHanji}。`;
-          const tailoLine = `${r.subjectTailo} sī ${r.monthTailo} ${r.dayTailo} ${r.weekdayTailo}`;
-          lines.push(`  ${hanjiLine}`);
-          lines.push(`      ${tailoLine}`);
+        three.forEach((s) => {
+          const row = document.createElement('div');
+          row.className = 'pl-2 flex flex-col sm:flex-row sm:items-baseline sm:gap-3';
 
-          const rowEl = document.createElement('div');
-          rowEl.className = 'leading-relaxed';
-          rowEl.innerHTML = `
-            <div class="font-semibold text-slate-800">${hanjiLine}</div>
-            <div class="font-mono text-xs sm:text-sm text-emerald-800 pl-6">${tailoLine}</div>
-          `;
-          list.appendChild(rowEl);
+          const h = document.createElement('span');
+          h.className = 'font-bold text-slate-800';
+          h.textContent = `${s.num} ${s.plainHanzi}`;
+
+          const t = document.createElement('span');
+          t.className = 'text-emerald-800 font-semibold';
+          t.style.fontFamily = "'Noto Sans', sans-serif";
+          t.textContent = s.plainTailo;
+
+          row.appendChild(h);
+          row.appendChild(t);
+          block.appendChild(row);
+
+          lines.push(`${s.num} ${s.plainHanzi}  ${s.plainTailo}`);
         });
 
-        block.appendChild(list);
-        bankList.appendChild(block);
         lines.push('');
+        sentenceBankList.appendChild(block);
       }
 
-      fullBankPlainText = lines.join('\n');
+      plainTextBank = lines.join('\n').trim();
     }
 
     /**
-     * 顯示短暫提示訊息（不使用 alert）
-     * @param {string} msg
+     * 顯示底部輕量提示訊息（取代 alert）
+     * @param {string} message
      */
-    function showToast(msg) {
-      toast.textContent = msg;
-      toast.classList.remove('opacity-0');
-      toast.classList.add('opacity-100');
-      setTimeout(() => {
-        toast.classList.remove('opacity-100');
-        toast.classList.add('opacity-0');
-      }, 2000);
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.remove('opacity-0');
+      toastEl.classList.add('opacity-100');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove('opacity-100');
+        toastEl.classList.add('opacity-0');
+      }, 2200);
     }
 
     /**
-     * 複製全部句庫純文字至剪貼簿（相容 iFrame 環境）
+     * 一鍵複製全部句庫與課名（使用 execCommand 相容 iFrame 環境）
      */
-    function copyAllBankText() {
+    function copySentenceBank() {
       try {
         const textarea = document.createElement('textarea');
-        textarea.value = fullBankPlainText;
+        textarea.value = plainTextBank;
+        textarea.setAttribute('readonly', '');
         textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        textarea.style.pointerEvents = 'none';
+        textarea.style.left = '-9999px';
         document.body.appendChild(textarea);
-        textarea.focus();
         textarea.select();
         const copied = document.execCommand('copy');
         document.body.removeChild(textarea);
 
         if (copied) {
-          showToast('已複製全部 30 天句庫文本與課名！');
+          showToast('已複製全部 29 天句庫文本與課名！');
         } else {
-          showToast('複製失敗，請手動選取文字複製。');
+          showToast('複製失敗，請手動選取下方文字複製。');
         }
       } catch (err) {
-        console.error('Copy failed:', err);
-        showToast('複製時發生錯誤，請手動選取文字複製。');
+        console.error('複製句庫時發生錯誤：', err);
+        showToast('無法自動複製，請手動選取文字複製。');
       }
     }
 
-    /**
-     * 綁定所有互動事件與初始化頁面
-     */
+    /* ============================================================
+       事件監聽與初始化
+       ============================================================ */
+
     function initApp() {
       try {
         renderCalendar();
         buildSentenceBank();
-        selectDate(9); // 預設顯示 12月9日
+        selectDate(currentDay); // 預設呈現 12 月 9 日
 
         randomBtn.addEventListener('click', pickRandomDate);
-        rerollCoursesBtn.addEventListener('click', rerollCoursesOnly);
+        rerollCourseBtn.addEventListener('click', rerollCoursesOnly);
 
-        // 遮蔽解答（口說測驗）開關
-        quizModeToggle.addEventListener('change', (e) => {
-          quizMode = e.target.checked;
+        // 口說測驗遮罩開關
+        quizModeBtn.addEventListener('click', () => {
+          quizMode = !quizMode;
           if (quizMode) {
+            quizModeLabel.textContent = '口說測驗：開啟';
+            quizModeBtn.classList.remove('bg-slate-50', 'text-slate-700', 'border-slate-300');
+            quizModeBtn.classList.add('bg-slate-800', 'text-white', 'border-slate-800');
             quizMaskOverlay.classList.remove('hidden');
-            revealTempBtn.classList.remove('hidden');
           } else {
+            quizModeLabel.textContent = '口說測驗：關閉';
+            quizModeBtn.classList.remove('bg-slate-800', 'text-white', 'border-slate-800');
+            quizModeBtn.classList.add('bg-slate-50', 'text-slate-700', 'border-slate-300');
             quizMaskOverlay.classList.add('hidden');
-            revealTempBtn.classList.add('hidden');
           }
         });
 
-        // 揭曉或重新遮蔽解答
-        revealMaskBtn.addEventListener('click', () => {
+        // 點擊遮罩即可揭曉解答
+        quizMaskOverlay.addEventListener('click', () => {
           quizMaskOverlay.classList.add('hidden');
         });
 
-        revealTempBtn.addEventListener('click', () => {
-          quizMaskOverlay.classList.toggle('hidden');
-          revealTempBtn.textContent = quizMaskOverlay.classList.contains('hidden')
-            ? '再次遮蔽'
-            : '顯示解答';
-        });
-
-        // 展開／收合全部 30 天句庫
+        // 展開／收合句庫面板
         toggleBankBtn.addEventListener('click', () => {
           const isHidden = bankContent.classList.toggle('hidden');
           bankChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
         });
 
-        copyBankBtn.addEventListener('click', copyAllBankText);
-      } catch (error) {
-        console.error('初始化失敗:', error);
-        showToast('頁面初始化發生錯誤，請重新整理。');
+        // 一鍵複製句庫
+        copyBankBtn.addEventListener('click', copySentenceBank);
+      } catch (err) {
+        console.error('初始化應用程式時發生錯誤：', err);
+        showToast('畫面初始化發生錯誤，請重新整理。');
       }
     }
 
-    window.addEventListener('DOMContentLoaded', initApp);
+    document.addEventListener('DOMContentLoaded', initApp);
   </script>
 </body>
 </html>
