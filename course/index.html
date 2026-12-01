@@ -157,17 +157,17 @@
         </p>
       </div>
 
-      <!-- 口說測驗遮蔽解答開關 -->
+      <!-- 自動例句開關（預設開啟） -->
       <button
-        id="quizModeBtn"
+        id="autoSentenceBtn"
         type="button"
-        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs sm:text-sm transition cursor-pointer shrink-0"
+        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-emerald-700 bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-xs sm:text-sm transition cursor-pointer shrink-0"
       >
-        <svg id="eyeIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <svg id="autoSentenceIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
           <circle cx="12" cy="12" r="3"></circle>
         </svg>
-        <span id="quizModeLabel">口說測驗：關閉</span>
+        <span id="autoSentenceLabel">自動例句：開</span>
       </button>
     </header>
 
@@ -251,7 +251,7 @@
             台語練習句（今仔日、昨昏、明仔載）
           </h3>
         </div>
-        <div class="flex items-center gap-3 text-xs sm:text-sm font-semibold">
+        <div id="colorLegend" class="flex items-center gap-3 text-xs sm:text-sm font-semibold">
           <span class="inline-flex items-center gap-1 text-emerald-800">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-700"></span>詞組色 1
           </span>
@@ -261,23 +261,17 @@
         </div>
       </div>
 
-      <!-- 三句話容器 -->
+      <!-- 三句話容器（自動例句：開時顯示） -->
       <div id="sentencesContainer" class="space-y-2.5"></div>
 
-      <!-- 口說測驗遮罩層 -->
+      <!-- 自由練習提示區（自動例句：關時顯示，完全不顯示句子） -->
       <div
-        id="quizMaskOverlay"
-        class="hidden absolute inset-0 bg-slate-900/92 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center z-20 cursor-pointer transition"
+        id="freePracticeBox"
+        class="hidden rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 px-5 py-10 sm:px-8 sm:py-14 text-center"
       >
-        <p class="text-white text-xl sm:text-2xl font-extrabold mb-1.5">
-          請看月曆上的螢光筆日期，用台語唸出三句話！
+        <p class="text-xl sm:text-2xl lg:text-[1.7rem] font-bold text-slate-800 leading-relaxed max-w-4xl mx-auto">
+          請用台語自由練習 今仔日、昨昏、明仔載是初幾、拜幾，猶閣有彼日有啥物課，你嘛會使閣加講寡你的心情
         </p>
-        <p class="text-slate-300 text-sm sm:text-base mb-4">
-          唸完後點擊此處即可揭曉漢字與台羅解答
-        </p>
-        <span class="px-5 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-sm shadow">
-          顯示解答
-        </span>
       </div>
     </section>
 
@@ -464,17 +458,19 @@
     let currentCourses = [];           // 當前三句分配的 3 個不重複課程
     let currentWeekendCramPick = 0;    // 若同時出現週六與週日，隨機決定哪一天改為「愛補習」(0 或 1)
     let isRolling = false;             // 是否正在執行隨機抽籤動畫
-    let quizMode = false;              // 是否啟用口說測驗遮罩模式
+    let autoSentenceEnabled = true;    // 是否開啟自動例句顯示（預設為開）
     let plainTextBank = '';            // 供一鍵複製的純文字句庫
     let toastTimer = null;
 
     const calendarGrid = document.getElementById('calendarGrid');
     const sentencesContainer = document.getElementById('sentencesContainer');
+    const freePracticeBox = document.getElementById('freePracticeBox');
+    const colorLegend = document.getElementById('colorLegend');
     const randomBtn = document.getElementById('randomBtn');
     const rerollCourseBtn = document.getElementById('rerollCourseBtn');
-    const quizModeBtn = document.getElementById('quizModeBtn');
-    const quizModeLabel = document.getElementById('quizModeLabel');
-    const quizMaskOverlay = document.getElementById('quizMaskOverlay');
+    const autoSentenceBtn = document.getElementById('autoSentenceBtn');
+    const autoSentenceLabel = document.getElementById('autoSentenceLabel');
+    const autoSentenceIcon = document.getElementById('autoSentenceIcon');
     const toggleBankBtn = document.getElementById('toggleBankBtn');
     const bankContent = document.getElementById('bankContent');
     const bankChevron = document.getElementById('bankChevron');
@@ -488,12 +484,60 @@
        ============================================================ */
 
     /**
-     * 取得日期的漢字表示（1～10 號加「初」，11～31 號不加「初」）
+     * 依「自動例句」開關狀態更新按鈕外觀、圖示與句子／自由練習提示顯示
+     */
+    function updateAutoSentenceUI() {
+      if (autoSentenceEnabled) {
+        autoSentenceLabel.textContent = '自動例句：開';
+        autoSentenceBtn.classList.remove('bg-slate-100', 'hover:bg-slate-200', 'text-slate-600', 'border-slate-300');
+        autoSentenceBtn.classList.add('bg-emerald-700', 'hover:bg-emerald-600', 'text-white', 'border-emerald-700');
+        autoSentenceIcon.innerHTML =
+          '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle>';
+        sentencesContainer.classList.remove('hidden');
+        colorLegend.classList.remove('hidden');
+        freePracticeBox.classList.add('hidden');
+      } else {
+        autoSentenceLabel.textContent = '自動例句：關';
+        autoSentenceBtn.classList.remove('bg-emerald-700', 'hover:bg-emerald-600', 'text-white', 'border-emerald-700');
+        autoSentenceBtn.classList.add('bg-slate-100', 'hover:bg-slate-200', 'text-slate-600', 'border-slate-300');
+        autoSentenceIcon.innerHTML =
+          '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path><line x1="2" x2="22" y1="2" y2="22"></line>';
+        sentencesContainer.classList.add('hidden');
+        colorLegend.classList.add('hidden');
+        freePracticeBox.classList.remove('hidden');
+      }
+    }
+
+    /**
+     * 選取指定日期：更新螢光筆標記、重新抽出 3 個不重複課程並渲染句子
+     * @param {number} day - 2～30
+     */
+    function selectDate(day) {
+      if (day < MIN_DAY || day > MAX_DAY) return;
+      currentDay = day;
+      currentCourses = pickThreeDistinctCourses();
+      currentWeekendCramPick = Math.floor(Math.random() * 2);
+      updateCalendarHighlight(currentDay, false);
+      renderSentences(currentDay, currentCourses);
+    }
+
+    /**
+     * 維持目前日期不變，僅重新隨機抽換 3 個不重複課程與週末「愛補習」抽籤
+     */
+    function rerollCoursesOnly() {
+      if (isRolling) return;
+      currentCourses = pickThreeDistinctCourses();
+      currentWeekendCramPick = Math.floor(Math.random() * 2);
+      renderSentences(currentDay, currentCourses);
+    }
+
+    /**
+     * 取得日期的台語漢字表示（1～10 號加「初」，11～31 號直接顯示數字）
      * @param {number} day - 1～31
      * @returns {string}
      */
     function getDayHanzi(day) {
-      return day <= 10 ? `初${day}` : `${day}`;
+      return day <= 10 ? `初${day}` : String(day);
     }
 
     /**
@@ -741,37 +785,6 @@
     }
 
     /**
-     * 選取指定日期：更新螢光筆標記、重新抽出 3 個不重複課程並渲染句子
-     * @param {number} day - 2～30
-     */
-    function selectDate(day) {
-      if (day < MIN_DAY || day > MAX_DAY) return;
-      currentDay = day;
-      currentCourses = pickThreeDistinctCourses();
-      currentWeekendCramPick = Math.floor(Math.random() * 2);
-      updateCalendarHighlight(currentDay, false);
-      renderSentences(currentDay, currentCourses);
-
-      if (quizMode) {
-        quizMaskOverlay.classList.remove('hidden');
-      }
-    }
-
-    /**
-     * 維持目前日期不變，僅重新隨機抽換 3 個不重複課程與週末「愛補習」抽籤
-     */
-    function rerollCoursesOnly() {
-      if (isRolling) return;
-      currentCourses = pickThreeDistinctCourses();
-      currentWeekendCramPick = Math.floor(Math.random() * 2);
-      renderSentences(currentDay, currentCourses);
-
-      if (quizMode) {
-        quizMaskOverlay.classList.remove('hidden');
-      }
-    }
-
-    /**
      * 隨機抽一個日子（2～30 日，排除 12/1 與 12/31，且不重複抽到目前同一天）
      */
     function pickRandomDate() {
@@ -961,29 +974,15 @@
         renderCalendar();
         buildSentenceBank();
         selectDate(currentDay); // 預設呈現 12 月 9 日
+        updateAutoSentenceUI();
 
         randomBtn.addEventListener('click', pickRandomDate);
         rerollCourseBtn.addEventListener('click', rerollCoursesOnly);
 
-        // 口說測驗遮罩開關
-        quizModeBtn.addEventListener('click', () => {
-          quizMode = !quizMode;
-          if (quizMode) {
-            quizModeLabel.textContent = '口說測驗：開啟';
-            quizModeBtn.classList.remove('bg-slate-50', 'text-slate-700', 'border-slate-300');
-            quizModeBtn.classList.add('bg-slate-800', 'text-white', 'border-slate-800');
-            quizMaskOverlay.classList.remove('hidden');
-          } else {
-            quizModeLabel.textContent = '口說測驗：關閉';
-            quizModeBtn.classList.remove('bg-slate-800', 'text-white', 'border-slate-800');
-            quizModeBtn.classList.add('bg-slate-50', 'text-slate-700', 'border-slate-300');
-            quizMaskOverlay.classList.add('hidden');
-          }
-        });
-
-        // 點擊遮罩即可揭曉解答
-        quizMaskOverlay.addEventListener('click', () => {
-          quizMaskOverlay.classList.add('hidden');
+        // 自動例句顯示開關（預設開，點擊切換開／關）
+        autoSentenceBtn.addEventListener('click', () => {
+          autoSentenceEnabled = !autoSentenceEnabled;
+          updateAutoSentenceUI();
         });
 
         // 展開／收合句庫面板
