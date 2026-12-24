@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>教室大屏｜Guá ê hông-tsai pau 我的防災包</title>
+
+    <!-- 引入豆腐黑體 (Tauhu-Oo) 官方字型 -->
+    <link href="https://tauhu.tw/tauhu-oo.css" rel="stylesheet">
+    <link href="https://tauhu.tw/tauhu-oo-bold.css" rel="stylesheet">
+
+    <!-- 前端即時產生 QR Code 函式庫 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #f4f1ea;
+            --card-bg: #ffffff;
+            --primary: #d96b27;
+            --primary-hover: #be591c;
+            --secondary: #1e7a7a;
+            --secondary-light: #e6f4f4;
+            --accent-blue: #2563eb;
+            --text-main: #1f2937;
+            --text-ruby: #475569;
+            --border-soft: #e2dcd0;
+            --shadow: 0 6px 18px rgba(31, 41, 55, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 18px 20px 44px;
+            line-height: 1.6;
+        }
+
+        ruby {
+            ruby-position: over;
+            ruby-align: center;
+        }
+
+        rt {
+            font-size: 0.68em;
+            color: var(--text-ruby);
+            font-weight: 500;
+            letter-spacing: 0.04em;
+        }
+
+        /* 頂部控制列 */
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-soft);
+            border-radius: 18px;
+            padding: 12px 22px;
+            box-shadow: var(--shadow);
+            margin-bottom: 18px;
+        }
+
+        .brand-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-title h1 {
+            font-size: clamp(1.35rem, 2.4vw, 1.95rem);
+            font-weight: 700;
+            color: #9a3412;
+            line-height: 2.15;
+        }
+
+        .brand-title h1 rt {
+            font-size: 0.6em;
+            color: #7c2d12;
+        }
+
+        .mode-pill {
+            background: #fef3c7;
+            color: #92400e;
+            font-size: 0.85rem;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .top-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn {
+            font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
+            border: none;
+            border-radius: 999px;
+            padding: 9px 18px;
+            font-size: 0.94rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.14s ease, background-color 0.2s ease;
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        .btn-blue {
+            background: var(--accent-blue);
+            color: #ffffff;
+        }
+
+        .btn-blue:hover {
+            background: #1d4ed8;
+        }
+
+        .btn-outline {
+            background: #ffffff;
+            color: #334155;
+            border: 1.5px solid #cbd5e1;
+        }
+
+        .btn-outline:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+        }
+
+        .btn-danger-outline {
+            background: #ffffff;
+            color: #b91c1c;
+            border: 1.5px solid #fecaca;
+        }
+
+        .btn-danger-outline:hover {
+            background: #fef2f2;
+        }
+
+        /* 顯示／隱藏圖卡文字開關 */
+        .toggle-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #f8fafc;
+            border: 1.5px solid var(--border-soft);
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 38px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            inset: 0;
+            background-color: #cbd5e1;
+            border-radius: 999px;
+            transition: 0.25s;
+        }
+
+        .slider::before {
+            content: "";
+            position: absolute;
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            border-radius: 50%;
+            transition: 0.25s;
+        }
+
+        .toggle-switch input:checked + .slider {
+            background-color: var(--secondary);
+        }
+
+        .toggle-switch input:checked + .slider::before {
+            transform: translateX(16px);
+        }
+
+        /* 主雙欄版面 */
+        .workspace {
+            display: grid;
+            grid-template-columns: 310px 1fr;
+            gap: 18px;
+            flex: 1;
+            align-items: start;
+        }
+
+        body.sidebar-hidden .workspace {
+            grid-template-columns: 1fr;
+        }
+
+        body.sidebar-hidden .sidebar {
+            display: none;
+        }
+
+        /* 左側控制與名單欄 */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border-soft);
+            border-radius: 18px;
+            padding: 18px;
+            box-shadow: var(--shadow);
+        }
+
+        .qr-mini-box {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .qr-thumb {
+            width: 92px;
+            height: 92px;
+            padding: 6px;
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: border-color 0.2s, transform 0.15s;
+        }
+
+        .qr-thumb:hover {
+            border-color: var(--accent-blue);
+            transform: scale(1.03);
+        }
+
+        .qr-thumb img,
+        .qr-thumb canvas {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        .room-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .room-label {
+            font-size: 0.82rem;
+            color: #64748b;
+            font-weight: 700;
+        }
+
+        .room-code-big {
+            font-size: 1.85rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            color: #0f172a;
+            line-height: 1.1;
+        }
+
+        .qr-hint-link {
+            font-size: 0.82rem;
+            color: var(--accent-blue);
+            background: none;
+            border: none;
+            padding: 0;
+            text-align: left;
+            cursor: pointer;
+            text-decoration: underline;
+            font-family: inherit;
+        }
+
+        /* 抽籤大按鈕 */
+        .btn-draw {
+            width: 100%;
+            font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
+            background: linear-gradient(135deg, #ea580c 0%, #d96b27 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 14px;
+            padding: 15px 18px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(217, 107, 39, 0.35);
+            transition: transform 0.15s ease, filter 0.2s ease;
+        }
+
+        .btn-draw:hover {
+            filter: brightness(1.05);
+            transform: translateY(-1px);
+        }
+
+        .btn-draw:disabled {
+            background: #cbd5e1;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .roster-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 14px;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+            color: #475569;
+            font-weight: 700;
+        }
+
+        .roster-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .roster-actions .btn {
+            flex: 1;
+            padding: 7px 10px;
+            font-size: 0.82rem;
+        }
+
+        .student-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 46vh;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .student-chip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 9px 12px;
+            cursor: pointer;
+            transition: background-color 0.15s, border-color 0.15s, transform 0.12s;
+            text-align: left;
+            font-family: inherit;
+            width: 100%;
+        }
+
+        .student-chip:hover {
+            border-color: var(--secondary);
+            background: #f0fdfa;
+        }
+
+        .student-chip.active {
+            border-color: var(--primary);
+            background: #fff7ed;
+            box-shadow: 0 0 0 2px rgba(217, 107, 39, 0.2);
+        }
+
+        .student-chip.rolling {
+            border-color: #f59e0b;
+            background: #fef3c7;
+            transform: scale(1.02);
+        }
+
+        .student-chip-main {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 0.98rem;
+            color: var(--text-main);
+        }
+
+        .seat-badge {
+            background: #e2e8f0;
+            color: #334155;
+            font-size: 0.8rem;
+            padding: 2px 7px;
+            border-radius: 6px;
+            min-width: 30px;
+            text-align: center;
+        }
+
+        .drawn-tag {
+            font-size: 0.74rem;
+            color: #059669;
+            background: #dcfce7;
+            padding: 2px 7px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .empty-list-tip {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.9rem;
+            padding: 24px 10px;
+        }
+
+        /* 右側大屏主展示舞台 */
+        .stage-panel {
+            min-height: 620px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 26px 28px;
+        }
+
+        .stage-waiting {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 18px;
+            padding: 24px 12px;
+        }
+
+        .stage-waiting h2 {
+            font-size: 1.7rem;
+            color: #0f172a;
+        }
+
+        .stage-waiting p {
+            font-size: 1.05rem;
+            color: #475569;
+        }
+
+        .waiting-qr-frame {
+            background: #ffffff;
+            padding: 16px;
+            border-radius: 20px;
+            border: 3px solid #e2e8f0;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+        }
+
+        .waiting-code-pill {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: #e0f2fe;
+            color: #0369a1;
+            padding: 8px 26px;
+            border-radius: 999px;
+            letter-spacing: 0.1em;
+        }
+
+        /* 學生作品展示內容 */
+        .student-stage {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .stage-student-banner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+            border: 2px solid #fdba74;
+            border-radius: 16px;
+            padding: 14px 22px;
+        }
+
+        .stage-student-name {
+            font-size: clamp(1.55rem, 2.8vw, 2.2rem);
+            font-weight: 700;
+            color: #9a3412;
+        }
+
+        .stage-time {
+            font-size: 0.92rem;
+            color: #9a3412;
+            opacity: 0.8;
+        }
+
+        .showcase-layout {
+            display: grid;
+            grid-template-columns: 180px 1fr;
+            gap: 18px;
+            align-items: stretch;
+        }
+
+        .bag-card {
+            background: #fffaf5;
+            border: 2px solid #fdba74;
+            border-radius: 16px;
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 8px;
+        }
+
+        .bag-card img {
+            width: 122px;
+            height: 122px;
+            object-fit: contain;
+        }
+
+        .random-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+        }
+
+        .item-card {
+            background: #fdfcfa;
+            border: 1.5px solid var(--border-soft);
+            border-radius: 16px;
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 8px;
+        }
+
+        .item-card img {
+            width: 108px;
+            height: 108px;
+            object-fit: contain;
+        }
+
+        .card-caption {
+            font-size: 1.05rem;
+            font-weight: 700;
+            line-height: 2.2;
+        }
+
+        body.hide-card-text .card-caption {
+            display: none;
+        }
+
+        /* 大屏放大句型區 */
+        .sentence-box {
+            background: #fafcff;
+            border: 1.5px solid #dbeafe;
+            border-left: 7px solid var(--secondary);
+            border-radius: 16px;
+            padding: 22px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .sentence-block {
+            font-size: clamp(1.35rem, 2.3vw, 1.85rem);
+            line-height: 3.15;
+            color: var(--text-main);
+            word-spacing: 0.14em;
+        }
+
+        .inline-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #fff7ed;
+            border: 1.5px solid #fed7aa;
+            border-radius: 14px;
+            padding: 3px 12px 3px 8px;
+            margin: 0 4px;
+            vertical-align: middle;
+            line-height: 2.25;
+            font-weight: 700;
+            color: #9a3412;
+        }
+
+        .inline-item img {
+            width: 42px;
+            height: 42px;
+            object-fit: contain;
+        }
+
+        .inline-choice-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #ecfdf5;
+            border-bottom: 4px solid #059669;
+            border-radius: 12px 12px 0 0;
+            padding: 3px 12px 3px 8px;
+            margin: 0 4px;
+            vertical-align: middle;
+            line-height: 2.25;
+            font-weight: 700;
+            color: #065f46;
+        }
+
+        .inline-choice-item img {
+            width: 42px;
+            height: 42px;
+            object-fit: contain;
+        }
+
+        .inline-choice-text {
+            display: inline-flex;
+            align-items: center;
+            background: #eff6ff;
+            border-bottom: 4px solid #2563eb;
+            border-radius: 12px 12px 0 0;
+            padding: 3px 16px;
+            margin: 0 4px;
+            vertical-align: middle;
+            line-height: 2.05;
+            font-weight: 700;
+            color: #1e3a8a;
+        }
+
+        .inline-choice-empty {
+            display: inline-block;
+            min-width: 110px;
+            border-bottom: 4px solid #94a3b8;
+            margin: 0 6px;
+            text-align: center;
+            color: #94a3b8;
+        }
+
+        /* 放大 QR Code 彈窗 */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.65);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 100;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 30px 36px;
+            max-width: 520px;
+            width: 100%;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+        }
+
+        .modal-card h2 {
+            font-size: 1.55rem;
+            color: #0f172a;
+        }
+
+        .modal-qr-wrap {
+            padding: 16px;
+            border: 3px solid #e2e8f0;
+            border-radius: 18px;
+            background: #ffffff;
+        }
+
+        .modal-code {
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            color: #0369a1;
+        }
+
+        .modal-url {
+            font-size: 0.85rem;
+            color: #64748b;
+            word-break: break-all;
+            background: #f8fafc;
+            padding: 8px 12px;
+            border-radius: 10px;
+            width: 100%;
+        }
+
+        /* 版權聲明區 */
+        .footer {
+            margin-top: 22px;
+            text-align: center;
+            font-size: 12px;
+            color: #94a3b8;
+            line-height: 1.6;
+        }
+
+        .footer p {
+            margin: 2px 0;
+        }
+
+        .counter-container {
+            margin-top: 6px;
+            opacity: 0.75;
+        }
+
+        .version-badge {
+            position: fixed;
+            right: 14px;
+            bottom: 10px;
+            font-size: 12px;
+            color: #94a3b8;
+            background: rgba(244, 241, 234, 0.9);
+            padding: 2px 8px;
+            border-radius: 6px;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        @media (max-width: 1024px) {
+            .workspace {
+                grid-template-columns: 1fr;
+            }
+
+            .showcase-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .random-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 頂部控制列 -->
+    <header class="top-bar">
+        <div class="brand-title">
+            <h1>
+                <ruby>Guá<rt>我</rt></ruby>
+                <ruby>ê<rt>的</rt></ruby>
+                <ruby>hông-tsai pau<rt>防災包</rt></ruby>
+            </h1>
+            <span class="mode-pill">教室大屏模式</span>
+        </div>
+
+        <div class="top-actions">
+            <button id="openQrModalBtn" class="btn btn-blue" type="button">放大 QR Code</button>
+            <button id="toggleSidebarBtn" class="btn btn-outline" type="button">收合左側名單</button>
+            <button id="newRoomBtn" class="btn btn-outline" type="button">開新教室代碼</button>
+
+            <label class="toggle-label" for="toggleTextCheckbox">
+                <span class="toggle-switch">
+                    <input type="checkbox" id="toggleTextCheckbox" checked>
+                    <span class="slider"></span>
+                </span>
+                <span>顯示／隱藏圖卡文字</span>
+            </label>
+        </div>
+    </header>
+
+    <!-- 主工作區 -->
+    <main class="workspace">
+        <!-- 左側：QR Code、抽籤按鈕與已繳交名單 -->
+        <aside class="sidebar">
+            <section class="panel">
+                <div class="qr-mini-box">
+                    <div id="miniQr" class="qr-thumb" title="點一下放大 QR Code"></div>
+                    <div class="room-meta">
+                        <span class="room-label">本堂課教室代碼</span>
+                        <span id="roomCodeText" class="room-code-big">----</span>
+                        <button id="copyLinkBtn" class="qr-hint-link" type="button">複製學生連線網址</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <button id="drawBtn" class="btn-draw" type="button" disabled>🎲 隨機抽選學生</button>
+
+                <div class="roster-header">
+                    <span id="rosterCount">已繳交 0 人</span>
+                    <span id="undrawnCount">未抽 0 人</span>
+                </div>
+
+                <div id="studentList" class="student-list">
+                    <div class="empty-list-tip">等待學生掃描 QR Code 繳交防災包...</div>
+                </div>
+
+                <div class="roster-actions">
+                    <button id="resetDrawnBtn" class="btn btn-outline" type="button">重置已抽紀錄</button>
+                    <button id="clearRoomBtn" class="btn btn-danger-outline" type="button">清空本班作品</button>
+                </div>
+            </section>
+        </aside>
+
+        <!-- 右側：大屏主展示區 -->
+        <section id="stagePanel" class="panel stage-panel" aria-live="polite"></section>
+    </main>
+
+    <!-- 版權聲明 -->
+    <div class="footer">
+        <p>設計者：Iônn, Àn-tsiong | 技術支援：Gemini</p>
+        <p style="font-size: 10px; color: #64748b; margin-top: 2px;">
+            Copyright &copy; 2025-2026 Iônn, Àn-tsiong. All Rights Reserved.<br>
+            未經授權，嚴禁任何形式之重製、改作、散布或用於商業用途。
+        </p>
+        <div class="counter-container">
+            <a href="https://www.hitwebcounter.com/" target="_blank">
+                <img src="https://hitwebcounter.com/counter/counter.php?page=21440561&style=0008&nbdigits=6&type=page&initCount=0" title="Counters" border="0" />
+            </a>
+        </div>
+    </div>
+
+    <!-- 放大 QR Code 彈窗 -->
+    <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="學生平板掃描 QR Code">
+        <div class="modal-card">
+            <h2>請用平板掃描 QR Code 加入教室</h2>
+            <div class="modal-qr-wrap">
+                <div id="modalQr"></div>
+            </div>
+            <div class="modal-code" id="modalRoomCode">----</div>
+            <div class="modal-url" id="modalStudentUrl"></div>
+            <button id="closeQrModalBtn" class="btn btn-blue" type="button" style="padding: 10px 32px; font-size: 1rem;">關閉視窗</button>
+        </div>
+    </div>
+
+    <!-- 右下角版本號 -->
+    <div class="version-badge">Ver 2.0</div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getDatabase, ref, onValue, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+        // Firebase 設定
+        const firebaseConfig = {
+            apiKey: "AIzaSyAS10tUAinln1kTmhoBTkSzSdr7TruEvbI",
+            authDomain: "hongtsai-c5817.firebaseapp.com",
+            databaseURL: "https://hongtsai-c5817-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "hongtsai-c5817",
+            storageBucket: "hongtsai-c5817.firebasestorage.app",
+            messagingSenderId: "546465872858",
+            appId: "1:546465872858:web:41246d6cfa3d048eb09ee3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // 物品對照表
+        const BAG_ITEM = { id: "01", img: "pic/01.png", tl: "hông-tsai pau", hz: "防災包" };
+        const ITEM_MAP = {
+            "02": { id: "02", img: "pic/02.png", tl: "guā-thò", hz: "外套" },
+            "03": { id: "03", img: "pic/03.png", tl: "kip-kiù iōng-phín", hz: "急救用品" },
+            "04": { id: "04", img: "pic/04.png", tl: "kò-jîn io̍h-phín", hz: "個人藥品" },
+            "05": { id: "05", img: "pic/05.png", tl: "tshiú-tiān-á", hz: "手電仔" },
+            "06": { id: "06", img: "pic/06.png", tl: "tiān-tî", hz: "電池" },
+            "07": { id: "07", img: "pic/07.png", tl: "hîng-tōng tiān-guân", hz: "行動電源" },
+            "08": { id: "08", img: "pic/08.png", tl: "to-á", hz: "刀仔" },
+            "09": { id: "09", img: "pic/09.png", tl: "pi-á", hz: "觱仔" },
+            "10": { id: "10", img: "pic/10.png", tl: "tshiú-lok-á", hz: "手橐仔" },
+            "11": { id: "11", img: "pic/11.png", tl: "niû-si̍t", hz: "糧食" },
+            "12": { id: "12", img: "pic/12.png", tl: "hōo-mua", hz: "雨幔" },
+            "13": { id: "13", img: "pic/13.png", tl: "hiān-kim", hz: "現金" },
+            "14": { id: "14", img: "pic/14.png", tl: "uē-sing iōng-phín", hz: "衛生用品" }
+        };
+
+        // 狀態管理
+        let roomCode = "";
+        let studentUrl = "";
+        let submissionsMap = {}; // { clientId: data }
+        let drawnIds = new Set();
+        let activeStudentId = null;
+        let isRolling = false;
+        let unsubscribeDb = null;
+
+        // DOM 元素
+        const miniQrEl = document.getElementById("miniQr");
+        const modalQrEl = document.getElementById("modalQr");
+        const roomCodeTextEl = document.getElementById("roomCodeText");
+        const modalRoomCodeEl = document.getElementById("modalRoomCode");
+        const modalStudentUrlEl = document.getElementById("modalStudentUrl");
+        const drawBtn = document.getElementById("drawBtn");
+        const rosterCountEl = document.getElementById("rosterCount");
+        const undrawnCountEl = document.getElementById("undrawnCount");
+        const studentListEl = document.getElementById("studentList");
+        const stagePanelEl = document.getElementById("stagePanel");
+        const qrModalEl = document.getElementById("qrModal");
+        const openQrModalBtn = document.getElementById("openQrModalBtn");
+        const closeQrModalBtn = document.getElementById("closeQrModalBtn");
+        const copyLinkBtn = document.getElementById("copyLinkBtn");
+        const newRoomBtn = document.getElementById("newRoomBtn");
+        const resetDrawnBtn = document.getElementById("resetDrawnBtn");
+        const clearRoomBtn = document.getElementById("clearRoomBtn");
+        const toggleSidebarBtn = document.getElementById("toggleSidebarBtn");
+        const toggleTextCheckbox = document.getElementById("toggleTextCheckbox");
+
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function makeRuby(tl, hz) {
+            return `<ruby>${tl}<rt>${hz}</rt></ruby>`;
+        }
+
+        function generateRandomRoomCode() {
+            return String(Math.floor(1000 + Math.random() * 9000));
+        }
+
+        function buildStudentUrl(code) {
+            const href = window.location.href.split("?")[0].split("#")[0];
+            const folder = href.substring(0, href.lastIndexOf("/") + 1);
+            return `${folder}index.html?room=${code}`;
+        }
+
+        function renderQrCodes() {
+            miniQrEl.innerHTML = "";
+            modalQrEl.innerHTML = "";
+
+            new QRCode(miniQrEl, {
+                text: studentUrl,
+                width: 80,
+                height: 80,
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            new QRCode(modalQrEl, {
+                text: studentUrl,
+                width: 280,
+                height: 280,
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            roomCodeTextEl.textContent = roomCode;
+            modalRoomCodeEl.textContent = `教室代碼：${roomCode}`;
+            modalStudentUrlEl.textContent = studentUrl;
+        }
+
+        // 將已繳交學生依座號（數字優先）或送出時間排序
+        function getSortedStudents() {
+            return Object.entries(submissionsMap)
+                .map(([id, data]) => ({ id, ...data }))
+                .sort((a, b) => {
+                    const numA = parseInt(a.seat, 10);
+                    const numB = parseInt(b.seat, 10);
+                    if (!isNaN(numA) && !isNaN(numB) && numA !== numB) {
+                        return numA - numB;
+                    }
+                    if (!isNaN(numA) && isNaN(numB)) return -1;
+                    if (isNaN(numA) && !isNaN(numB)) return 1;
+                    return (a.updatedAt || 0) - (b.updatedAt || 0);
+                });
+        }
+
+        function formatStudentLabel(stu) {
+            const seatPart = stu.seat ? `${stu.seat}號 ` : "";
+            const namePart = stu.name || "未填姓名";
+            return `${seatPart}${namePart}`.trim();
+        }
+
+        // 繪製左側名單
+        function renderRoster() {
+            const students = getSortedStudents();
+            const undrawn = students.filter(s => !drawnIds.has(s.id));
+
+            rosterCountEl.textContent = `已繳交 ${students.length} 人`;
+            undrawnCountEl.textContent = `未抽 ${undrawn.length} 人`;
+            drawBtn.disabled = students.length === 0 || isRolling;
+
+            if (students.length === 0) {
+                studentListEl.innerHTML = `<div class="empty-list-tip">等待學生掃描 QR Code 繳交防災包...</div>`;
+                return;
+            }
+
+            studentListEl.innerHTML = students.map(stu => {
+                const isActive = stu.id === activeStudentId;
+                const isDrawn = drawnIds.has(stu.id);
+                const seatHtml = stu.seat ? `<span class="seat-badge">${escapeHtml(stu.seat)}</span>` : "";
+                const drawnHtml = isDrawn ? `<span class="drawn-tag">已抽過</span>` : "";
+
+                return `
+                    <button type="button" class="student-chip ${isActive ? "active" : ""}" data-id="${escapeHtml(stu.id)}">
+                        <span class="student-chip-main">
+                            ${seatHtml}
+                            <span>${escapeHtml(stu.name || "未填姓名")}</span>
+                        </span>
+                        ${drawnHtml}
+                    </button>
+                `;
+            }).join("");
+
+            studentListEl.querySelectorAll(".student-chip").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    if (isRolling) return;
+                    const id = btn.dataset.id;
+                    activeStudentId = id;
+                    renderRoster();
+                    renderStage();
+                });
+            });
+        }
+
+        // 繪製右側主展示區
+        function renderStage() {
+            // 若尚未選擇任何學生，顯示等待與掃碼畫面
+            if (!activeStudentId || !submissionsMap[activeStudentId]) {
+                const count = Object.keys(submissionsMap).length;
+                stagePanelEl.innerHTML = `
+                    <div class="stage-waiting">
+                        <h2>請學生用平板掃描 QR Code 完成防災包</h2>
+                        <div class="waiting-qr-frame">
+                            <div id="waitingQr"></div>
+                        </div>
+                        <div class="waiting-code-pill">教室代碼：${escapeHtml(roomCode)}</div>
+                        <p>${count > 0 ? `目前已有 <strong>${count}</strong> 位學生繳交，按左側「🎲 隨機抽選學生」或直接點選名字即可展示！` : "學生送出作品後，左側名單會即時出現。"}</p>
+                    </div>
+                `;
+                const waitingQrEl = document.getElementById("waitingQr");
+                if (waitingQrEl) {
+                    new QRCode(waitingQrEl, {
+                        text: studentUrl,
+                        width: 240,
+                        height: 240,
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                }
+                return;
+            }
+
+            const stu = submissionsMap[activeStudentId];
+            const bagItems = (stu.bagIds || []).map(id => ITEM_MAP[id]).filter(Boolean);
+            const slots = Array.isArray(stu.slots) ? stu.slots : [{ type: "empty" }, { type: "empty" }, { type: "empty" }];
+
+            const bagCardsHtml = bagItems.map(item => `
+                <div class="item-card">
+                    <img src="${item.img}" alt="${item.hz}">
+                    <div class="card-caption">${makeRuby(item.tl, item.hz)}</div>
+                </div>
+            `).join("");
+
+            const s1Chips = bagItems.map(item => `
+                <span class="inline-item">
+                    <img src="${item.img}" alt="${item.hz}">
+                    ${makeRuby(item.tl, item.hz)}
+                </span>
+            `);
+
+            const s2Slots = [0, 1, 2].map(idx => {
+                const slot = slots[idx];
+                if (slot && slot.type === "item" && ITEM_MAP[slot.id]) {
+                    const item = ITEM_MAP[slot.id];
+                    return `
+                        <span class="inline-choice-item">
+                            <img src="${item.img}" alt="${item.hz}">
+                            ${makeRuby(item.tl, item.hz)}
+                        </span>
+                    `;
+                }
+                if (slot && slot.type === "text" && slot.value) {
+                    return `<span class="inline-choice-text">${escapeHtml(slot.value)}</span>`;
+                }
+                return `<span class="inline-choice-empty">（未填）</span>`;
+            });
+
+            const timeStr = stu.updatedAt
+                ? new Date(stu.updatedAt).toLocaleTimeString("zh-TW", { hour12: false })
+                : "";
+
+            stagePanelEl.innerHTML = `
+                <div class="student-stage">
+                    <div class="stage-student-banner">
+                        <div class="stage-student-name">🎒 ${escapeHtml(formatStudentLabel(stu))} ê 防災包</div>
+                        <div class="stage-time">更新時間：${escapeHtml(timeStr)}</div>
+                    </div>
+
+                    <div class="showcase-layout">
+                        <div class="bag-card">
+                            <img src="${BAG_ITEM.img}" alt="${BAG_ITEM.hz}">
+                            <div class="card-caption">${makeRuby(BAG_ITEM.tl, BAG_ITEM.hz)}</div>
+                        </div>
+                        <div class="random-grid">
+                            ${bagCardsHtml}
+                        </div>
+                    </div>
+
+                    <div class="sentence-box">
+                        <div class="sentence-block">
+                            ${makeRuby("Guá", "我")}
+                            ${makeRuby("ê", "的")}
+                            ${makeRuby("hông-tsai pau", "防災包")}
+                            ${makeRuby("lāi-té", "內底")}
+                            ${makeRuby("ū", "有")}
+                            ${s1Chips[0] || ""}<span>,</span>
+                            ${s1Chips[1] || ""}<span>,</span>
+                            ${s1Chips[2] || ""}
+                            ${makeRuby("hām", "和")}
+                            ${s1Chips[3] || ""}<span>。</span>
+                        </div>
+
+                        <div class="sentence-block">
+                            ${makeRuby("Guá", "我")}
+                            ${makeRuby("koh", "閣")}
+                            ${makeRuby("siūnn", "想")}
+                            ${makeRuby("beh", "欲")}
+                            ${makeRuby("khǹg", "囥")}
+                            ${s2Slots[0]}<span>,</span>
+                            ${s2Slots[1]}
+                            ${makeRuby("kah", "佮")}
+                            ${s2Slots[2]}<span>。</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 隨機抽選動畫（不重複抽選）
+        function drawRandomStudent() {
+            const students = getSortedStudents();
+            if (students.length === 0 || isRolling) return;
+
+            let pool = students.filter(s => !drawnIds.has(s.id));
+            if (pool.length === 0) {
+                const shouldReset = confirm("所有已繳交的學生都抽過一輪了！要重置紀錄並開始新一輪抽籤嗎？");
+                if (!shouldReset) return;
+                drawnIds.clear();
+                pool = students;
+            }
+
+            isRolling = true;
+            drawBtn.disabled = true;
+            drawBtn.textContent = "🎲 抽選中...";
+
+            const winner = pool[Math.floor(Math.random() * pool.length)];
+
+            // 如果只有 1 人就直接顯示
+            if (pool.length === 1) {
+                finishDraw(winner.id);
+                return;
+            }
+
+            const chips = Array.from(studentListEl.querySelectorAll(".student-chip"));
+            let steps = 0;
+            const totalSteps = 16;
+
+            const timer = setInterval(() => {
+                chips.forEach(c => c.classList.remove("rolling"));
+                const randomCandidate = pool[Math.floor(Math.random() * pool.length)];
+                const chip = studentListEl.querySelector(`.student-chip[data-id="${CSS.escape(randomCandidate.id)}"]`);
+                if (chip) {
+                    chip.classList.add("rolling");
+                    chip.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                }
+
+                steps++;
+                if (steps >= totalSteps) {
+                    clearInterval(timer);
+                    chips.forEach(c => c.classList.remove("rolling"));
+                    finishDraw(winner.id);
+                }
+            }, 85);
+        }
+
+        function finishDraw(winnerId) {
+            isRolling = false;
+            drawnIds.add(winnerId);
+            activeStudentId = winnerId;
+            drawBtn.textContent = "🎲 隨機抽選學生";
+            renderRoster();
+            renderStage();
+
+            const winnerChip = studentListEl.querySelector(`.student-chip[data-id="${CSS.escape(winnerId)}"]`);
+            if (winnerChip) {
+                winnerChip.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            }
+        }
+
+        // 連接 Firebase 監聽指定教室
+        function connectRoom(code) {
+            if (unsubscribeDb) {
+                unsubscribeDb();
+                unsubscribeDb = null;
+            }
+
+            roomCode = code;
+            studentUrl = buildStudentUrl(roomCode);
+            submissionsMap = {};
+            drawnIds.clear();
+            activeStudentId = null;
+
+            // 將教室代碼寫入網址，重整網頁不會跑掉
+            const newUrl = `${window.location.pathname}?room=${roomCode}`;
+            window.history.replaceState(null, "", newUrl);
+
+            renderQrCodes();
+            renderRoster();
+            renderStage();
+
+            const roomRef = ref(db, `hongtsai_rooms/${roomCode}/submissions`);
+            unsubscribeDb = onValue(roomRef, (snapshot) => {
+                submissionsMap = snapshot.val() || {};
+                if (activeStudentId && !submissionsMap[activeStudentId]) {
+                    activeStudentId = null;
+                }
+                renderRoster();
+                renderStage();
+            }, (error) => {
+                console.error("Firebase 讀取錯誤：", error);
+            });
+        }
+
+        // 事件綁定
+        drawBtn.addEventListener("click", drawRandomStudent);
+
+        openQrModalBtn.addEventListener("click", () => qrModalEl.classList.add("open"));
+        miniQrEl.addEventListener("click", () => qrModalEl.classList.add("open"));
+        closeQrModalBtn.addEventListener("click", () => qrModalEl.classList.remove("open"));
+        qrModalEl.addEventListener("click", (e) => {
+            if (e.target === qrModalEl) qrModalEl.classList.remove("open");
+        });
+
+        copyLinkBtn.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(studentUrl);
+                copyLinkBtn.textContent = "已複製學生網址！";
+                setTimeout(() => {
+                    copyLinkBtn.textContent = "複製學生連線網址";
+                }, 1800);
+            } catch {
+                prompt("請手動複製下方學生網址：", studentUrl);
+            }
+        });
+
+        newRoomBtn.addEventListener("click", () => {
+            if (Object.keys(submissionsMap).length > 0) {
+                if (!confirm("要切換到一組全新的教室代碼嗎？（目前畫面的名單會切換為新教室）")) return;
+            }
+            connectRoom(generateRandomRoomCode());
+        });
+
+        resetDrawnBtn.addEventListener("click", () => {
+            drawnIds.clear();
+            renderRoster();
+        });
+
+        clearRoomBtn.addEventListener("click", async () => {
+            if (Object.keys(submissionsMap).length === 0) return;
+            if (!confirm(`確定要清空教室 ${roomCode} 的所有學生作品嗎？此操作無法復原。`)) return;
+            try {
+                await remove(ref(db, `hongtsai_rooms/${roomCode}/submissions`));
+                drawnIds.clear();
+                activeStudentId = null;
+            } catch (err) {
+                console.error(err);
+                alert("清空失敗，請檢查網路或 Firebase 規則。");
+            }
+        });
+
+        toggleSidebarBtn.addEventListener("click", () => {
+            const hidden = document.body.classList.toggle("sidebar-hidden");
+            toggleSidebarBtn.textContent = hidden ? "顯示左側名單" : "收合左側名單";
+        });
+
+        toggleTextCheckbox.addEventListener("change", () => {
+            document.body.classList.toggle("hide-card-text", !toggleTextCheckbox.checked);
+        });
+
+        // 啟動：若網址已有 ?room=XXXX 則沿用，否則自動產生 4 位數教室代碼
+        const params = new URLSearchParams(window.location.search);
+        const initialRoom = (params.get("room") || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase() || generateRandomRoomCode();
+        connectRoom(initialRoom);
+    </script>
+</body>
+</html>
