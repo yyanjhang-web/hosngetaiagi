@@ -81,10 +81,12 @@ window.MasteryCore = (function () {
      * 將整串含數字調的文字即時轉為台羅調號
      */
     function convertNumbersToTailo(str) {
-        if (!str) return '';
-        return str.replace(/[a-zA-Z\u0300-\u036f]+[1-9]/g, function (seg) {
+      if (!str) return '';
+        const nfd = str.normalize('NFD');
+        const converted = nfd.replace(/[a-zA-Z\u0300-\u036f]+[1-9]/g, function (seg) {
             return applyToneToSyllable(seg);
         });
+        return converted.normalize('NFC');
     }
 
     /**
