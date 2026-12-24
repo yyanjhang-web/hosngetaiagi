@@ -1,1 +1,867 @@
-s
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guá ê hông-tsai pau 我的防災包</title>
+
+    <!-- 引入豆腐黑體 (Tauhu-Oo) 官方字型，完美支援台羅聲調與罕用字 -->
+    <link href="https://tauhu.tw/tauhu-oo.css" rel="stylesheet">
+    <link href="https://tauhu.tw/tauhu-oo-bold.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #faf7f2;
+            --card-bg: #ffffff;
+            --primary: #d96b27;
+            --primary-hover: #be591c;
+            --secondary: #1e7a7a;
+            --secondary-light: #e6f4f4;
+            --text-main: #1f2937;
+            --text-ruby: #64748b;
+            --border-soft: #e7e2d9;
+            --shadow: 0 4px 14px rgba(31, 41, 55, 0.07);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 16px 48px;
+            line-height: 1.6;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1040px;
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        /* Ruby 排版：羅馬字為主，漢字為輔 */
+        ruby {
+            ruby-position: over;
+            ruby-align: center;
+        }
+
+        rt {
+            font-size: 0.54em;
+            color: var(--text-ruby);
+            font-weight: 400;
+            letter-spacing: 0.04em;
+        }
+
+        /* 頁首標題與控制列 */
+        header {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+
+        h1 {
+            font-size: clamp(1.9rem, 4vw, 2.75rem);
+            font-weight: 700;
+            color: #9a3412;
+            line-height: 2.1;
+            letter-spacing: 0.02em;
+        }
+
+        h1 rt {
+            font-size: 0.48em;
+            color: #7c2d12;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .btn-primary {
+            font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
+            background-color: var(--primary);
+            color: #ffffff;
+            border: none;
+            border-radius: 999px;
+            padding: 11px 26px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(217, 107, 39, 0.28);
+            transition: transform 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 14px rgba(217, 107, 39, 0.34);
+        }
+
+        .btn-primary:active {
+            transform: translateY(1px);
+        }
+
+        /* 顯示／隱藏圖卡文字開關 */
+        .toggle-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--card-bg);
+            border: 1.5px solid var(--border-soft);
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 0.95rem;
+            color: var(--text-main);
+            cursor: pointer;
+            user-select: none;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 42px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            inset: 0;
+            background-color: #cbd5e1;
+            border-radius: 999px;
+            transition: 0.25s;
+        }
+
+        .slider::before {
+            content: "";
+            position: absolute;
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            border-radius: 50%;
+            transition: 0.25s;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        .toggle-switch input:checked + .slider {
+            background-color: var(--secondary);
+        }
+
+        .toggle-switch input:checked + .slider::before {
+            transform: translateX(18px);
+        }
+
+        /* 區塊卡片通用樣式 */
+        .panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border-soft);
+            border-radius: 20px;
+            padding: 22px;
+            box-shadow: var(--shadow);
+        }
+
+        /* 上方防災包與隨機4項展示區 */
+        .showcase-layout {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 20px;
+            align-items: stretch;
+        }
+
+        .bag-card {
+            background: linear-gradient(160deg, #fff7ed 0%, #ffedd5 100%);
+            border: 2px solid #fdba74;
+            border-radius: 16px;
+            padding: 16px 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 10px;
+        }
+
+        .bag-card img {
+            width: 132px;
+            height: 132px;
+            object-fit: contain;
+        }
+
+        .random-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+        }
+
+        .item-card {
+            background: #fdfcfa;
+            border: 1.5px solid var(--border-soft);
+            border-radius: 16px;
+            padding: 14px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 10px;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .item-card img {
+            width: 108px;
+            height: 108px;
+            object-fit: contain;
+        }
+
+        .card-caption {
+            font-size: 1rem;
+            font-weight: 700;
+            line-height: 2;
+            color: var(--text-main);
+            transition: opacity 0.2s ease;
+        }
+
+        body.hide-card-text .card-caption {
+            display: none;
+        }
+
+        /* 中間句子呈現區 */
+        .sentence-panel {
+            background: #ffffff;
+            border-left: 6px solid var(--secondary);
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        .sentence-block {
+            font-size: clamp(1.18rem, 2.2vw, 1.48rem);
+            line-height: 2.9;
+            color: var(--text-main);
+            word-spacing: 0.14em;
+        }
+
+        .sentence-row-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .sentence-tag {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--secondary);
+            background: var(--secondary-light);
+            padding: 2px 10px;
+            border-radius: 999px;
+        }
+
+        .btn-clear-slots {
+            font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
+            background: transparent;
+            border: 1px solid #cbd5e1;
+            color: #475569;
+            font-size: 0.85rem;
+            padding: 4px 12px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s;
+        }
+
+        .btn-clear-slots:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        /* 句子內嵌縮圖與文字 */
+        .inline-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #fff7ed;
+            border: 1px solid #fed7aa;
+            border-radius: 12px;
+            padding: 2px 10px 2px 6px;
+            margin: 0 3px;
+            vertical-align: middle;
+            line-height: 2.1;
+            font-weight: 700;
+            color: #9a3412;
+        }
+
+        .inline-item img {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+
+        /* 第二句底線空格 */
+        .blank-slot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 138px;
+            min-height: 46px;
+            padding: 2px 10px;
+            margin: 0 4px;
+            border-bottom: 3px solid #64748b;
+            border-radius: 10px 10px 0 0;
+            vertical-align: middle;
+            cursor: pointer;
+            transition: background-color 0.18s ease, border-color 0.18s ease;
+            line-height: 2.1;
+            background-color: #f8fafc;
+        }
+
+        .blank-slot:hover {
+            background-color: #eef6f6;
+            border-bottom-color: var(--secondary);
+        }
+
+        .blank-slot.active-slot {
+            background-color: #e6f4f4;
+            border-bottom-color: var(--secondary);
+            box-shadow: inset 0 0 0 1.5px #99d5d5;
+        }
+
+        .blank-slot.filled {
+            background-color: #ecfdf5;
+            border-bottom-color: #059669;
+            color: #065f46;
+            font-weight: 700;
+            gap: 6px;
+        }
+
+        .blank-slot.filled:hover {
+            background-color: #fef2f2;
+            border-bottom-color: #dc2626;
+        }
+
+        .blank-slot.filled img {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+
+        .blank-placeholder {
+            font-size: 0.72em;
+            color: #94a3b8;
+            font-weight: 400;
+            pointer-events: none;
+        }
+
+        .remove-hint {
+            font-size: 0.72em;
+            color: #94a3b8;
+            margin-left: 2px;
+        }
+
+        .blank-slot.filled:hover .remove-hint {
+            color: #dc2626;
+        }
+
+        .punct {
+            margin: 0 2px;
+        }
+
+        /* 下方候選物品點選填入區 */
+        .pool-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .pool-title {
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .pool-hint {
+            font-size: 0.88rem;
+            color: var(--text-ruby);
+        }
+
+        .candidate-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+            gap: 12px;
+        }
+
+        .candidate-card {
+            position: relative;
+            background: #ffffff;
+            border: 1.5px solid var(--border-soft);
+            border-radius: 14px;
+            padding: 12px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: transform 0.15s ease, border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+            user-select: none;
+        }
+
+        .candidate-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--secondary);
+            background-color: #f4fbfb;
+        }
+
+        .candidate-card img {
+            width: 76px;
+            height: 76px;
+            object-fit: contain;
+        }
+
+        .candidate-card .card-caption {
+            font-size: 0.92rem;
+            line-height: 1.9;
+        }
+
+        .candidate-card.selected {
+            border-color: #10b981;
+            background-color: #ecfdf5;
+            opacity: 0.65;
+        }
+
+        .candidate-card.selected::after {
+            content: "✓";
+            position: absolute;
+            top: 6px;
+            right: 8px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #10b981;
+            color: #ffffff;
+            font-size: 0.8rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 版權聲明區 */
+        .footer {
+            margin-top: 28px;
+            text-align: center;
+            font-size: 12px;
+            color: #94a3b8;
+            line-height: 1.6;
+        }
+
+        .footer p {
+            margin: 2px 0;
+        }
+
+        .counter-container {
+            margin-top: 8px;
+            opacity: 0.75;
+        }
+
+        /* 右下角版本號 */
+        .version-badge {
+            position: fixed;
+            right: 14px;
+            bottom: 10px;
+            font-size: 12px;
+            color: #94a3b8;
+            background: rgba(250, 247, 242, 0.88);
+            padding: 2px 8px;
+            border-radius: 6px;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* 響應式調整 */
+        @media (max-width: 820px) {
+            .showcase-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .bag-card {
+                flex-direction: row;
+                justify-content: center;
+                gap: 18px;
+            }
+
+            .bag-card img {
+                width: 96px;
+                height: 96px;
+            }
+
+            .random-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 480px) {
+            .panel {
+                padding: 16px 14px;
+            }
+
+            .item-card img {
+                width: 86px;
+                height: 86px;
+            }
+
+            .blank-slot {
+                min-width: 112px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 標題與功能列 -->
+        <header>
+            <h1>
+                <ruby>Guá<rt>我</rt></ruby>
+                <ruby>ê<rt>的</rt></ruby>
+                <ruby>hông-tsai pau<rt>防災包</rt></ruby>
+            </h1>
+
+            <div class="controls">
+                <button id="newBagBtn" class="btn-primary" type="button">新的防災包</button>
+
+                <label class="toggle-label" for="toggleTextCheckbox">
+                    <span class="toggle-switch">
+                        <input type="checkbox" id="toggleTextCheckbox" checked>
+                        <span class="slider"></span>
+                    </span>
+                    <span>顯示／隱藏圖卡文字</span>
+                </label>
+            </div>
+        </header>
+
+        <!-- 上方圖片區：固定防災包 + 隨機 4 項物品 -->
+        <section class="panel" aria-label="防災包物品展示">
+            <div class="showcase-layout">
+                <div class="bag-card" id="bagCard"></div>
+                <div class="random-grid" id="randomGrid"></div>
+            </div>
+        </section>
+
+        <!-- 中間句子區 -->
+        <section class="panel sentence-panel" aria-label="台語句型練習">
+            <div>
+                <div class="sentence-row-header">
+                    <span class="sentence-tag">防災包內底的物件</span>
+                </div>
+                <div class="sentence-block" id="sentenceOne"></div>
+            </div>
+
+            <div>
+                <div class="sentence-row-header">
+                    <span class="sentence-tag">我閣想欲囥的物件（點選下方圖片填入）</span>
+                    <button id="clearSlotsBtn" class="btn-clear-slots" type="button">清空空格</button>
+                </div>
+                <div class="sentence-block" id="sentenceTwo"></div>
+            </div>
+        </section>
+
+        <!-- 下方候選圖片區（其餘 9 項） -->
+        <section class="panel" aria-label="其他可加入的物品">
+            <div class="pool-header">
+                <div class="pool-title">點選圖片填入空格（其餘 9 項物件）</div>
+                <div class="pool-hint" id="poolStatus">已選擇 0 / 3 項（點選空格內的物件可移除）</div>
+            </div>
+            <div class="candidate-grid" id="candidateGrid"></div>
+        </section>
+
+        <!-- 版權聲明 -->
+        <div class="footer">
+            <p>設計者：Iônn, Àn-tsiong | 技術支援：Gemini</p>
+            <p style="font-size: 10px; color: #64748b; margin-top: 2px;">
+                Copyright &copy; 2025-2026 Iônn, Àn-tsiong. All Rights Reserved.<br>
+                未經授權，嚴禁任何形式之重製、改作、散布或用於商業用途。
+            </p>
+            <div class="counter-container">
+                <a href="https://www.hitwebcounter.com/" target="_blank">
+                    <img src="https://hitwebcounter.com/counter/counter.php?page=21440561&style=0008&nbdigits=6&type=page&initCount=0" title="Counters" border="0" />
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右下角版本號 -->
+    <div class="version-badge">Ver 1.0</div>
+
+    <script>
+        // 防災包主圖 (01.png)
+        const BAG_ITEM = {
+            id: "01",
+            img: "pic/01.png",
+            tl: "hông-tsai pau",
+            hz: "防災包"
+        };
+
+        // 防災包內物品清單 (02.png ~ 14.png)
+        const ALL_ITEMS = [
+            { id: "02", img: "pic/02.png", tl: "guā-thò", hz: "外套" },
+            { id: "03", img: "pic/03.png", tl: "kip-kiù iōng-phín", hz: "急救用品" },
+            { id: "04", img: "pic/04.png", tl: "kò-jîn io̍h-phín", hz: "個人藥品" },
+            { id: "05", img: "pic/05.png", tl: "tshiú-tiān-á", hz: "手電仔" },
+            { id: "06", img: "pic/06.png", tl: "tiān-tî", hz: "電池" },
+            { id: "07", img: "pic/07.png", tl: "hîng-tōng tiān-guân", hz: "行動電源" },
+            { id: "08", img: "pic/08.png", tl: "to-á", hz: "刀仔" },
+            { id: "09", img: "pic/09.png", tl: "pi-á", hz: "觱仔" },
+            { id: "10", img: "pic/10.png", tl: "tshiú-lok-á", hz: "手橐仔" },
+            { id: "11", img: "pic/11.png", tl: "niû-si̍t", hz: "糧食" },
+            { id: "12", img: "pic/12.png", tl: "hōo-mua", hz: "雨幔" },
+            { id: "13", img: "pic/13.png", tl: "hiān-kim", hz: "現金" },
+            { id: "14", img: "pic/14.png", tl: "uē-sing iōng-phín", hz: "衛生用品" }
+        ];
+
+        // 狀態管理
+        let currentBagItems = [];        // 隨機抽出的 4 項
+        let remainingItems = [];         // 其餘 9 項候選
+        let selectedSlots = [null, null, null]; // 第二句的 3 個空格
+        let activeSlotIndex = 0;         // 目前指向要填入的空格
+
+        // DOM 元素
+        const bagCardEl = document.getElementById("bagCard");
+        const randomGridEl = document.getElementById("randomGrid");
+        const sentenceOneEl = document.getElementById("sentenceOne");
+        const sentenceTwoEl = document.getElementById("sentenceTwo");
+        const candidateGridEl = document.getElementById("candidateGrid");
+        const poolStatusEl = document.getElementById("poolStatus");
+        const newBagBtn = document.getElementById("newBagBtn");
+        const clearSlotsBtn = document.getElementById("clearSlotsBtn");
+        const toggleTextCheckbox = document.getElementById("toggleTextCheckbox");
+
+        // 建立 Ruby HTML 工具函式（羅馬字為主，漢字為輔）
+        function makeRuby(tl, hz) {
+            return `<ruby>${tl}<rt>${hz}</rt></ruby>`;
+        }
+
+        // Fisher-Yates 洗牌演算法
+        function shuffleArray(array) {
+            const copy = [...array];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // 尋找下一個空格索引
+        function updateNextActiveSlot() {
+            const firstEmpty = selectedSlots.findIndex(item => item === null);
+            activeSlotIndex = firstEmpty === -1 ? -1 : firstEmpty;
+        }
+
+        // 產生新的防災包組合
+        function generateNewBag() {
+            const shuffled = shuffleArray(ALL_ITEMS);
+            currentBagItems = shuffled.slice(0, 4);
+            // 其餘 9 項依原始編號排序，方便學生尋找
+            remainingItems = shuffled
+                .slice(4)
+                .sort((a, b) => Number(a.id) - Number(b.id));
+
+            selectedSlots = [null, null, null];
+            activeSlotIndex = 0;
+
+            renderAll();
+        }
+
+        // 繪製防災包與 4 張隨機圖卡
+        function renderShowcase() {
+            bagCardEl.innerHTML = `
+                <img src="${BAG_ITEM.img}" alt="${BAG_ITEM.hz}">
+                <div class="card-caption">${makeRuby(BAG_ITEM.tl, BAG_ITEM.hz)}</div>
+            `;
+
+            randomGridEl.innerHTML = currentBagItems.map(item => `
+                <div class="item-card">
+                    <img src="${item.img}" alt="${item.hz}">
+                    <div class="card-caption">${makeRuby(item.tl, item.hz)}</div>
+                </div>
+            `).join("");
+        }
+
+        // 繪製第一句：Guá ê hông-tsai pau lāi-té ū [A], [B], [C] hām [D]。
+        function renderSentenceOne() {
+            const inlineChips = currentBagItems.map(item => `
+                <span class="inline-item">
+                    <img src="${item.img}" alt="${item.hz}">
+                    ${makeRuby(item.tl, item.hz)}
+                </span>
+            `);
+
+            sentenceOneEl.innerHTML = `
+                ${makeRuby("Guá", "我")}
+                ${makeRuby("ê", "的")}
+                ${makeRuby("hông-tsai pau", "防災包")}
+                ${makeRuby("lāi-té", "內底")}
+                ${makeRuby("ū", "有")}
+                ${inlineChips[0]}<span class="punct">,</span>
+                ${inlineChips[1]}<span class="punct">,</span>
+                ${inlineChips[2]}
+                ${makeRuby("hām", "和")}
+                ${inlineChips[3]}<span class="punct">。</span>
+            `;
+        }
+
+        // 繪製第二句：Guá koh siūnn beh khǹg [空格], [空格] kah [空格]。
+        function renderSentenceTwo() {
+            const slotHtml = selectedSlots.map((item, idx) => {
+                if (item) {
+                    return `
+                        <span class="blank-slot filled" data-slot="${idx}" title="點一下可移除">
+                            <img src="${item.img}" alt="${item.hz}">
+                            ${makeRuby(item.tl, item.hz)}
+                            <span class="remove-hint">×</span>
+                        </span>
+                    `;
+                }
+                const activeClass = idx === activeSlotIndex ? "active-slot" : "";
+                return `
+                    <span class="blank-slot ${activeClass}" data-slot="${idx}" title="點選下方圖片填入此格">
+                        <span class="blank-placeholder">（點選圖片）</span>
+                    </span>
+                `;
+            });
+
+            sentenceTwoEl.innerHTML = `
+                ${makeRuby("Guá", "我")}
+                ${makeRuby("koh", "閣")}
+                ${makeRuby("siūnn", "想")}
+                ${makeRuby("beh", "欲")}
+                ${makeRuby("khǹg", "囥")}
+                ${slotHtml[0]}<span class="punct">,</span>
+                ${slotHtml[1]}
+                ${makeRuby("kah", "佮")}
+                ${slotHtml[2]}<span class="punct">。</span>
+            `;
+
+            // 綁定空格點擊事件（已填則移除，空白則設為目前待填格）
+            sentenceTwoEl.querySelectorAll(".blank-slot").forEach(slotEl => {
+                slotEl.addEventListener("click", () => {
+                    const idx = Number(slotEl.dataset.slot);
+                    if (selectedSlots[idx] !== null) {
+                        selectedSlots[idx] = null;
+                        activeSlotIndex = idx;
+                    } else {
+                        activeSlotIndex = idx;
+                    }
+                    renderSentenceTwo();
+                    renderCandidates();
+                });
+            });
+        }
+
+        // 繪製下方 9 項候選圖卡
+        function renderCandidates() {
+            const selectedIds = new Set(
+                selectedSlots.filter(Boolean).map(item => item.id)
+            );
+
+            poolStatusEl.textContent = `已選擇 ${selectedIds.size} / 3 項（點選空格內的物件可移除）`;
+
+            candidateGridEl.innerHTML = remainingItems.map(item => {
+                const isSelected = selectedIds.has(item.id);
+                return `
+                    <div class="candidate-card ${isSelected ? "selected" : ""}" data-id="${item.id}">
+                        <img src="${item.img}" alt="${item.hz}">
+                        <div class="card-caption">${makeRuby(item.tl, item.hz)}</div>
+                    </div>
+                `;
+            }).join("");
+
+            candidateGridEl.querySelectorAll(".candidate-card").forEach(cardEl => {
+                cardEl.addEventListener("click", () => {
+                    const id = cardEl.dataset.id;
+                    const existingIndex = selectedSlots.findIndex(slot => slot && slot.id === id);
+
+                    // 如果已經在空格內，再次點擊就取消選取
+                    if (existingIndex !== -1) {
+                        selectedSlots[existingIndex] = null;
+                        activeSlotIndex = existingIndex;
+                        renderSentenceTwo();
+                        renderCandidates();
+                        return;
+                    }
+
+                    // 找目標空格填入
+                    let targetIndex = activeSlotIndex;
+                    if (targetIndex === -1 || selectedSlots[targetIndex] !== null) {
+                        targetIndex = selectedSlots.findIndex(slot => slot === null);
+                    }
+
+                    // 若三格都已填滿，不重複覆蓋，提示使用者先移除再換
+                    if (targetIndex === -1) {
+                        return;
+                    }
+
+                    const chosenItem = remainingItems.find(item => item.id === id);
+                    selectedSlots[targetIndex] = chosenItem;
+                    updateNextActiveSlot();
+
+                    renderSentenceTwo();
+                    renderCandidates();
+                });
+            });
+        }
+
+        function renderAll() {
+            renderShowcase();
+            renderSentenceOne();
+            renderSentenceTwo();
+            renderCandidates();
+        }
+
+        // 按鈕與開關事件
+        newBagBtn.addEventListener("click", generateNewBag);
+
+        clearSlotsBtn.addEventListener("click", () => {
+            selectedSlots = [null, null, null];
+            activeSlotIndex = 0;
+            renderSentenceTwo();
+            renderCandidates();
+        });
+
+        toggleTextCheckbox.addEventListener("change", () => {
+            document.body.classList.toggle("hide-card-text", !toggleTextCheckbox.checked);
+        });
+
+        // 頁面載入即自動抽出一組防災包
+        generateNewBag();
+    </script>
+</body>
+</html>
