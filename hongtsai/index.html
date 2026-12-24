@@ -17,6 +17,8 @@
             --primary-hover: #be591c;
             --secondary: #1e7a7a;
             --secondary-light: #e6f4f4;
+            --accent-blue: #2563eb;
+            --accent-blue-hover: #1d4ed8;
             --text-main: #1f2937;
             --text-ruby: #475569;
             --border-soft: #e7e2d9;
@@ -37,7 +39,7 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding: 24px 16px 48px;
+            padding: 20px 16px 48px;
             line-height: 1.6;
         }
 
@@ -46,10 +48,10 @@
             max-width: 1040px;
             display: flex;
             flex-direction: column;
-            gap: 22px;
+            gap: 20px;
         }
 
-        /* Ruby 排版：羅馬字為主，漢字為輔（Ver 1.1 放大漢字比例） */
+        /* Ruby 排版：羅馬字為主，漢字為輔 */
         ruby {
             ruby-position: over;
             ruby-align: center;
@@ -68,7 +70,7 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 16px;
+            gap: 14px;
         }
 
         h1 {
@@ -183,6 +185,128 @@
             box-shadow: var(--shadow);
         }
 
+        /* 教室連線與送出列 */
+        .classroom-panel {
+            background: linear-gradient(135deg, #f0f9ff 0%, #f8fafc 100%);
+            border: 1.5px solid #bae6fd;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 16px 20px;
+        }
+
+        .classroom-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .room-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #e0f2fe;
+            color: #0369a1;
+            font-weight: 700;
+            font-size: 0.92rem;
+            padding: 6px 12px;
+            border-radius: 999px;
+        }
+
+        .room-badge.connected {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .field-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .field-group label {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #334155;
+            white-space: nowrap;
+        }
+
+        .field-input {
+            font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 7px 10px;
+            font-size: 0.95rem;
+            background: #ffffff;
+            color: var(--text-main);
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        .field-input:focus {
+            border-color: var(--accent-blue);
+        }
+
+        .input-room {
+            width: 90px;
+            text-align: center;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+        }
+
+        .input-seat {
+            width: 78px;
+            text-align: center;
+        }
+
+        .input-name {
+            width: 145px;
+        }
+
+        .btn-submit-screen {
+            font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
+            background-color: var(--accent-blue);
+            color: #ffffff;
+            border: none;
+            border-radius: 999px;
+            padding: 9px 22px;
+            font-size: 0.98rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin-left: auto;
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+            transition: transform 0.15s ease, background-color 0.2s ease;
+        }
+
+        .btn-submit-screen:hover {
+            background-color: var(--accent-blue-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-submit-screen:disabled {
+            background-color: #94a3b8;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .submit-status {
+            font-size: 0.88rem;
+            color: #475569;
+            min-height: 1.4em;
+        }
+
+        .submit-status.success {
+            color: #15803d;
+            font-weight: 700;
+        }
+
+        .submit-status.error {
+            color: #dc2626;
+            font-weight: 700;
+        }
+
         /* 上方防災包與隨機4項展示區 */
         .showcase-layout {
             display: grid;
@@ -227,7 +351,6 @@
             justify-content: center;
             text-align: center;
             gap: 10px;
-            transition: transform 0.2s ease, border-color 0.2s ease;
         }
 
         .item-card img {
@@ -241,7 +364,6 @@
             font-weight: 700;
             line-height: 2.25;
             color: var(--text-main);
-            transition: opacity 0.2s ease;
         }
 
         body.hide-card-text .card-caption {
@@ -322,7 +444,7 @@
             flex-shrink: 0;
         }
 
-        /* 第二句底線空格（支援點選圖片與自由輸入文字） */
+        /* 第二句底線空格 */
         .blank-slot {
             display: inline-flex;
             align-items: center;
@@ -381,7 +503,6 @@
             box-shadow: inset 0 0 0 1.5px #93c5fd;
         }
 
-        /* 空格內的文字輸入框 */
         .slot-input {
             font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
             font-size: 0.94em;
@@ -439,7 +560,6 @@
             margin: 0 2px;
         }
 
-        /* 用來量測輸入文字寬度的隱藏元素 */
         .text-measure-span {
             position: absolute;
             visibility: hidden;
@@ -535,7 +655,7 @@
 
         /* 版權聲明區 */
         .footer {
-            margin-top: 28px;
+            margin-top: 24px;
             text-align: center;
             font-size: 12px;
             color: #94a3b8;
@@ -565,7 +685,6 @@
             z-index: 50;
         }
 
-        /* 響應式調整 */
         @media (max-width: 820px) {
             .showcase-layout {
                 grid-template-columns: 1fr;
@@ -584,6 +703,11 @@
 
             .random-grid {
                 grid-template-columns: repeat(2, 1fr);
+            }
+
+            .btn-submit-screen {
+                margin-left: 0;
+                width: 100%;
             }
         }
 
@@ -630,6 +754,31 @@
                 </label>
             </div>
         </header>
+
+        <!-- 教室連線與作品送出區 -->
+        <section class="panel classroom-panel" aria-label="傳送防災包到教室大屏">
+            <div class="classroom-row">
+                <span id="roomBadge" class="room-badge">單機練習模式</span>
+
+                <div class="field-group" id="roomInputGroup">
+                    <label for="roomCodeInput">課堂代碼</label>
+                    <input type="text" id="roomCodeInput" class="field-input input-room" maxlength="6" placeholder="4位數" inputmode="numeric">
+                </div>
+
+                <div class="field-group">
+                    <label for="studentSeatInput">座號</label>
+                    <input type="text" id="studentSeatInput" class="field-input input-seat" maxlength="6" placeholder="例：05">
+                </div>
+
+                <div class="field-group">
+                    <label for="studentNameInput">姓名</label>
+                    <input type="text" id="studentNameInput" class="field-input input-name" maxlength="16" placeholder="輸入姓名或暱稱">
+                </div>
+
+                <button id="submitBtn" class="btn-submit-screen" type="button">送到教室大屏</button>
+            </div>
+            <div id="submitStatus" class="submit-status">掃描老師大屏 QR Code 或輸入課堂代碼，完成後即可傳送到大屏展示。</div>
+        </section>
 
         <!-- 上方圖片區：固定防災包 + 隨機 4 項物品 -->
         <section class="panel" aria-label="防災包物品展示">
@@ -681,13 +830,30 @@
         </div>
     </div>
 
-    <!-- 隱藏文字量測器（用於讓手打輸入框自動伸縮） -->
+    <!-- 隱藏文字量測器 -->
     <span id="textMeasure" class="text-measure-span" aria-hidden="true"></span>
 
     <!-- 右下角版本號 -->
-    <div class="version-badge">Ver 1.1</div>
+    <div class="version-badge">Ver 2.0</div>
 
-    <script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+        // Firebase 設定
+        const firebaseConfig = {
+            apiKey: "AIzaSyAS10tUAinln1kTmhoBTkSzSdr7TruEvbI",
+            authDomain: "hongtsai-c5817.firebaseapp.com",
+            databaseURL: "https://hongtsai-c5817-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "hongtsai-c5817",
+            storageBucket: "hongtsai-c5817.firebasestorage.app",
+            messagingSenderId: "546465872858",
+            appId: "1:546465872858:web:41246d6cfa3d048eb09ee3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
         // 防災包主圖 (01.png)
         const BAG_ITEM = {
             id: "01",
@@ -714,11 +880,17 @@
         ];
 
         // 狀態管理
-        // selectedSlots 每格格式為：null | { type: "item", item } | { type: "text", value }
         let currentBagItems = [];
         let remainingItems = [];
         let selectedSlots = [null, null, null];
         let activeSlotIndex = 0;
+
+        // 為本次瀏覽分頁建立固定學生端 ID（同一節課修改重送會直接更新同一筆）
+        let clientId = sessionStorage.getItem("hongtsai_client_id");
+        if (!clientId) {
+            clientId = "stu_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+            sessionStorage.setItem("hongtsai_client_id", clientId);
+        }
 
         // DOM 元素
         const bagCardEl = document.getElementById("bagCard");
@@ -732,12 +904,55 @@
         const toggleTextCheckbox = document.getElementById("toggleTextCheckbox");
         const textMeasureEl = document.getElementById("textMeasure");
 
-        // 建立 Ruby HTML（羅馬字為主，漢字為輔）
+        const roomBadgeEl = document.getElementById("roomBadge");
+        const roomCodeInput = document.getElementById("roomCodeInput");
+        const studentSeatInput = document.getElementById("studentSeatInput");
+        const studentNameInput = document.getElementById("studentNameInput");
+        const submitBtn = document.getElementById("submitBtn");
+        const submitStatusEl = document.getElementById("submitStatus");
+
+        // 從網址讀取課堂代碼 (?room=1234)
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlRoom = (urlParams.get("room") || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+        if (urlRoom) {
+            roomCodeInput.value = urlRoom;
+        }
+
+        // 記住學生剛輸入過的座號與姓名（避免誤重整重打）
+        studentSeatInput.value = sessionStorage.getItem("hongtsai_seat") || "";
+        studentNameInput.value = sessionStorage.getItem("hongtsai_name") || "";
+
+        studentSeatInput.addEventListener("input", () => {
+            sessionStorage.setItem("hongtsai_seat", studentSeatInput.value.trim());
+        });
+        studentNameInput.addEventListener("input", () => {
+            sessionStorage.setItem("hongtsai_name", studentNameInput.value.trim());
+        });
+
+        function updateRoomBadge() {
+            const code = roomCodeInput.value.trim().replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+            if (code) {
+                roomBadgeEl.textContent = `教室代碼：${code}`;
+                roomBadgeEl.classList.add("connected");
+            } else {
+                roomBadgeEl.textContent = "單機練習模式";
+                roomBadgeEl.classList.remove("connected");
+            }
+        }
+        roomCodeInput.addEventListener("input", updateRoomBadge);
+        updateRoomBadge();
+
+        function setSubmitMessage(msg, type = "") {
+            submitStatusEl.textContent = msg;
+            submitStatusEl.className = "submit-status" + (type ? ` ${type}` : "");
+        }
+
+        // 建立 Ruby HTML
         function makeRuby(tl, hz) {
             return `<ruby>${tl}<rt>${hz}</rt></ruby>`;
         }
 
-        // Fisher-Yates 洗牌演算法
+        // 洗牌演算法
         function shuffleArray(array) {
             const copy = [...array];
             for (let i = copy.length - 1; i > 0; i--) {
@@ -747,20 +962,17 @@
             return copy;
         }
 
-        // 判斷某個空格是否為空
         function isSlotEmpty(slot) {
             if (!slot) return true;
             if (slot.type === "text" && slot.value.trim() === "") return true;
             return false;
         }
 
-        // 尋找下一個空位索引
         function updateNextActiveSlot() {
             const firstEmpty = selectedSlots.findIndex(slot => isSlotEmpty(slot));
             activeSlotIndex = firstEmpty === -1 ? -1 : firstEmpty;
         }
 
-        // 依輸入文字自動調整輸入框寬度
         function adjustInputWidth(inputEl) {
             const computed = window.getComputedStyle(inputEl);
             textMeasureEl.style.fontSize = computed.fontSize;
@@ -771,7 +983,6 @@
             inputEl.style.width = `${targetWidth}px`;
         }
 
-        // 更新空格的焦點高亮狀態（不重建 DOM，避免中斷打字）
         function syncActiveSlotHighlight() {
             sentenceTwoEl.querySelectorAll(".blank-slot").forEach(el => {
                 const idx = Number(el.dataset.slot);
@@ -779,7 +990,6 @@
             });
         }
 
-        // 更新下方提示列（顯示已填入數量）
         function updatePoolStatus() {
             const filledCount = selectedSlots.filter(slot => !isSlotEmpty(slot)).length;
             if (filledCount === 3) {
@@ -789,7 +999,6 @@
             }
         }
 
-        // 產生新的防災包組合
         function generateNewBag() {
             const shuffled = shuffleArray(ALL_ITEMS);
             currentBagItems = shuffled.slice(0, 4);
@@ -803,7 +1012,6 @@
             renderAll();
         }
 
-        // 繪製防災包與 4 張隨機圖卡
         function renderShowcase() {
             bagCardEl.innerHTML = `
                 <img src="${BAG_ITEM.img}" alt="${BAG_ITEM.hz}">
@@ -818,7 +1026,6 @@
             `).join("");
         }
 
-        // 繪製第一句：Guá ê hông-tsai pau lāi-té ū [A], [B], [C] hām [D]。
         function renderSentenceOne() {
             const inlineChips = currentBagItems.map(item => `
                 <span class="inline-item">
@@ -841,12 +1048,10 @@
             `;
         }
 
-        // 繪製第二句：Guá koh siūnn beh khǹg [空格], [空格] kah [空格]。
         function renderSentenceTwo(focusSlotIndex = -1) {
             const slotHtml = selectedSlots.map((slot, idx) => {
                 const activeClass = idx === activeSlotIndex ? "active-slot" : "";
 
-                // 狀況 A：由下方點選圖片填入
                 if (slot && slot.type === "item") {
                     return `
                         <span class="blank-slot filled-item" data-slot="${idx}" title="點一下可移除，改選圖或打字">
@@ -857,7 +1062,6 @@
                     `;
                 }
 
-                // 狀況 B：空白或由學生自行輸入文字
                 const hasTextClass = slot && slot.type === "text" && slot.value.length > 0 ? "has-text" : "";
                 return `
                     <span class="blank-slot ${activeClass} ${hasTextClass}" data-slot="${idx}">
@@ -886,7 +1090,6 @@
                 ${slotHtml[2]}<span class="punct">。</span>
             `;
 
-            // 綁定「已選圖片」空格點擊移除事件
             sentenceTwoEl.querySelectorAll(".blank-slot.filled-item").forEach(slotEl => {
                 slotEl.addEventListener("click", () => {
                     const idx = Number(slotEl.dataset.slot);
@@ -897,12 +1100,10 @@
                 });
             });
 
-            // 綁定「文字輸入」空格事件
             sentenceTwoEl.querySelectorAll(".slot-input").forEach(inputEl => {
                 const idx = Number(inputEl.dataset.slot);
                 const slot = selectedSlots[idx];
 
-                // 以 DOM property 設定文字，安全處理任何特殊符號
                 if (slot && slot.type === "text") {
                     inputEl.value = slot.value;
                 }
@@ -921,7 +1122,6 @@
                     updatePoolStatus();
                 });
 
-                // 按 Enter 跳至下一個可輸入的空格
                 inputEl.addEventListener("keydown", (e) => {
                     if (e.key === "Enter" && !e.isComposing) {
                         e.preventDefault();
@@ -936,7 +1136,6 @@
                 });
             });
 
-            // 點選空白區域也能直接聚焦到輸入框
             sentenceTwoEl.querySelectorAll(".blank-slot:not(.filled-item)").forEach(slotEl => {
                 slotEl.addEventListener("click", (e) => {
                     if (e.target.classList.contains("slot-clear-btn")) return;
@@ -945,7 +1144,6 @@
                 });
             });
 
-            // 綁定單格文字清除鈕 (×)
             sentenceTwoEl.querySelectorAll(".slot-clear-btn").forEach(btnEl => {
                 btnEl.addEventListener("click", (e) => {
                     e.stopPropagation();
@@ -959,14 +1157,12 @@
 
             updatePoolStatus();
 
-            // 若指定要自動聚焦某格輸入框
             if (focusSlotIndex !== -1) {
                 const targetInput = sentenceTwoEl.querySelector(`.slot-input[data-slot="${focusSlotIndex}"]`);
                 if (targetInput) targetInput.focus();
             }
         }
 
-        // 繪製下方 9 項候選圖卡
         function renderCandidates() {
             const selectedIds = new Set(
                 selectedSlots
@@ -993,7 +1189,6 @@
                         slot => slot && slot.type === "item" && slot.item.id === id
                     );
 
-                    // 如果已經在空格內，再次點擊就取消選取
                     if (existingIndex !== -1) {
                         selectedSlots[existingIndex] = null;
                         activeSlotIndex = existingIndex;
@@ -1002,13 +1197,11 @@
                         return;
                     }
 
-                    // 找目標空格填入（優先填入目前游標所在的空格，不覆蓋已手打文字的格子）
                     let targetIndex = activeSlotIndex;
                     if (targetIndex === -1 || !isSlotEmpty(selectedSlots[targetIndex])) {
                         targetIndex = selectedSlots.findIndex(slot => isSlotEmpty(slot));
                     }
 
-                    // 若三格都已填滿，不主動覆蓋
                     if (targetIndex === -1) {
                         return;
                     }
@@ -1030,8 +1223,69 @@
             renderCandidates();
         }
 
+        // 送出作品至 Firebase
+        async function submitToTeacherScreen() {
+            const roomCode = roomCodeInput.value.trim().replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+            const seat = studentSeatInput.value.trim();
+            const name = studentNameInput.value.trim();
+
+            if (!roomCode) {
+                setSubmitMessage("請先輸入老師大屏上的「課堂代碼」，或掃描大屏 QR Code 進入。", "error");
+                roomCodeInput.focus();
+                return;
+            }
+
+            if (!seat && !name) {
+                setSubmitMessage("請至少填寫「座號」或「姓名」，老師大屏才認得出你是誰喔！", "error");
+                studentNameInput.focus();
+                return;
+            }
+
+            const filledCount = selectedSlots.filter(slot => !isSlotEmpty(slot)).length;
+            if (filledCount === 0) {
+                setSubmitMessage("請至少在第二句空格填入 1 項想放的物件（點選圖片或輸入文字）再送出。", "error");
+                return;
+            }
+
+            // 整理要存進 Firebase 的 3 格資料（避免存 null 被省略）
+            const serializedSlots = selectedSlots.map(slot => {
+                if (!slot) return { type: "empty" };
+                if (slot.type === "item") return { type: "item", id: slot.item.id };
+                if (slot.type === "text" && slot.value.trim() !== "") {
+                    return { type: "text", value: slot.value.trim() };
+                }
+                return { type: "empty" };
+            });
+
+            const payload = {
+                seat: seat,
+                name: name,
+                bagIds: currentBagItems.map(item => item.id),
+                slots: serializedSlots,
+                updatedAt: Date.now()
+            };
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "傳送中...";
+            setSubmitMessage("正在將防災包傳送到教室大屏...");
+
+            try {
+                const submissionRef = ref(db, `hongtsai_rooms/${roomCode}/submissions/${clientId}`);
+                await set(submissionRef, payload);
+                const nowStr = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+                setSubmitMessage(`已於 ${nowStr} 成功送到教室大屏（代碼 ${roomCode}）！若修改內容，可再按一次更新。`, "success");
+            } catch (err) {
+                console.error(err);
+                setSubmitMessage("傳送失敗，請確認網路連線正常，或請老師檢查 Firebase 規則設定。", "error");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "送到教室大屏";
+            }
+        }
+
         // 按鈕與開關事件
         newBagBtn.addEventListener("click", generateNewBag);
+        submitBtn.addEventListener("click", submitToTeacherScreen);
 
         clearSlotsBtn.addEventListener("click", () => {
             selectedSlots = [null, null, null];
@@ -1044,7 +1298,6 @@
             document.body.classList.toggle("hide-card-text", !toggleTextCheckbox.checked);
         });
 
-        // 視窗縮放時重新校正手打輸入框寬度
         window.addEventListener("resize", () => {
             sentenceTwoEl.querySelectorAll(".slot-input").forEach(adjustInputWidth);
         });
