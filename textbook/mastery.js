@@ -437,3 +437,1122 @@ window.MasteryCore = (function () {
         shuffleCards: shuffleCards
     };
 })();
+/* =========================================================
+   台語課文系統 - 精熟課文模組 (mastery.js - 中段)
+   包含：自動插入「精熟課文」按鈕、全螢幕視窗、音檔控制、Lv.1 詞塊重組
+   ========================================================= */
+
+window.MasteryApp = (function () {
+    'use strict';
+
+    const LEVEL_META = {
+        1: { name: 'Lv.1 詞塊重組', desc: '依序點擊下方詞卡，把句子排回正確順序（點上方格子可退回）。' },
+        2: { name: 'Lv.2 生詞蒸發', desc: '看漢字拼出消失的生詞台羅（打數字如 tai5 會自動轉調號，長按眼睛可偷看）。' },
+        3: { name: 'Lv.3 單軌消融', desc: '超過一半的台羅已消失！依漢字與首字母提示補齊台羅。' },
+        4: { name: 'Lv.4 全盲重現', desc: '脫離文字提示！可切換「聽音拼寫」或「蓋牌默唸自檢」。' }
+    };
+
+    const state = {
+        lessonData: null,
+        currentLevel: 1,
+        queue: [],            // 待練習的句子索引佇列
+        queuePos: 0,
+        completedLevels: {},  // { 1: true, ... }
+        lv4Mode: 'typing',    // 'typing' | 'flip'
+        weakWords: {},        // { "白糖粿|pe̍h-thn̂g-kué": count }
+        totalMistakes: 0,
+        totalPeeks: 0,
+        sentencePassed: false,
+        peekedThisSentence: false,
+        // Lv.1 專屬暫存
+        lv1WrongStreak: 0,
+        lv1Slots: [],         // [{ targetIdx, placedBankIdx }]
+        lv1Bank: []           // [{ origIdx, token, used }]
+    };
+
+    const modalAudio = new Audio();
+    let modalEl = null;
+
+    // -----------------------------------------------------
+    // 1. 共用工具函式
+    // -----------------------------------------------------
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function buildWordStackHtml(token, isAlt) {
+        const classes = ['m-word-stack'];
+        if (token.vocab) classes.push('is-vocab');
+        if (isAlt) classes.push('is-alt');
+        return (
+            '<span class="' + classes.join(' ') + '">' +
+                '<span class="m-tl">' + escapeHtml(token.tl) + '</span>' +
+                '<span class="m-han">' + escapeHtml(token.han) + '</span>' +
+            '</span>'
+        );
+    }
+
+    function recordWeakWord(token) {
+        if (!token || !token.han) return;
+        const key = token.han + '|' + (token.tl || '');
+        state.weakWords[key] = (state.weakWords[key] || 0) + 1;
+    }
+
+    // -----------------------------------------------------
+    // 2. 音檔控制（播放該段原版 mp3）
+    // -----------------------------------------------------
+    function stopModalAudio() {
+        modalAudio.pause();
+        modalAudio.currentTime = 0;
+        const btn = modalEl ? modalEl.querySelector('.m-audio-btn') : null;
+        if (btn) {
+            btn.classList.remove('playing');
+            btn.innerHTML = '<i class="fas fa-play"></i>';
+        }
+    }
+
+    function toggleModalAudio(src, btnEl) {
+        if (!src) return;
+        if (modalAudio.src === src && !modalAudio.paused) {
+            modalAudio.pause();
+            btnEl.classList.remove('playing');
+            btnEl.innerHTML = '<i class="fas fa-play"></i>';
+            return;
+        }
+        if (modalAudio.src !== src) {
+            modalAudio.src = src;
+        }
+        modalAudio.currentTime = 0;
+        modalAudio.play().catch(function () {});
+        btnEl.classList.add('playing');
+        btnEl.innerHTML = '<i class="fas fa-pause"></i>';
+    }
+
+    modalAudio.addEventListener('ended', function () {
+        stopModalAudio();
+    });
+
+    // -----------------------------------------------------
+    // 3. 自動在有課文的章節底部插入「精熟課文」按鈕
+    // -----------------------------------------------------
+    function injectLaunchButtons() {
+        const lessons = document.querySelectorAll('.lesson-content');
+        lessons.forEach(function (lessonEl) {
+            if (lessonEl.querySelector('.mastery-entry-wrap')) return;
+            // 排除尚未有課文的預留頁（例如 B1L4、素養）
+            const hasParagraph = lessonEl.querySelectorAll('p').length > 0;
+            if (!hasParagraph) return;
+
+            const lessonId = lessonEl.id;
+            const wrap = document.createElement('div');
+            wrap.className = 'mastery-entry-wrap';
+            wrap.innerHTML =
+                '<button type="button" class="mastery-launch-btn">' +
+                    '<i class="fas fa-graduation-cap"></i>' +
+                    '<span>精熟課文（課文消失術）</span>' +
+                '</button>' +
+                '<p class="mastery-entry-hint">Lv.1 詞塊重組 → Lv.2 生詞蒸發 → Lv.3 單軌消融 → Lv.4 全盲重現</p>';
+
+            wrap.querySelector('.mastery-launch-btn').addEventListener('click', function () {
+                openLesson(lessonId);
+            });
+
+            lessonEl.appendChild(wrap);
+        });
+    }
+
+    // -----------------------------------------------------
+    // 4. 建立全螢幕練習視窗骨架
+    // -----------------------------------------------------
+    function ensureModal() {
+        if (modalEl) return modalEl;
+
+        modalEl = document.createElement('div');
+        modalEl.id = 'mastery-modal';
+        modalEl.innerHTML =
+            '<div class="m-header">' +
+                '<div class="m-header-title">' +
+                    '<span class="m-header-badge" id="m-lesson-badge"></span>' +
+                    '<span id="m-lesson-title"></span>' +
+                '</div>' +
+                '<button type="button" class="m-close-btn" id="m-close-btn">' +
+                    '<i class="fas fa-times"></i> 返回課文' +
+                '</button>' +
+            '</div>' +
+            '<div class="m-level-tabs" id="m-level-tabs"></div>' +
+            '<div class="m-body">' +
+                '<div class="m-stage" id="m-stage"></div>' +
+            '</div>';
+
+        document.body.appendChild(modalEl);
+
+        modalEl.querySelector('#m-close-btn').addEventListener('click', closeModal);
+        return modalEl;
+    }
+
+    function renderLevelTabs() {
+        const tabsEl = modalEl.querySelector('#m-level-tabs');
+        tabsEl.innerHTML = '';
+
+        [1, 2, 3, 4].forEach(function (lv) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'm-lv-tab';
+            if (state.currentLevel === lv) btn.classList.add('active');
+            if (state.completedLevels[lv]) btn.classList.add('completed');
+
+            const icon = state.completedLevels[lv]
+                ? '<i class="fas fa-check-circle"></i>'
+                : '<i class="fas fa-layer-group"></i>';
+            btn.innerHTML = icon + ' ' + LEVEL_META[lv].name;
+
+            btn.addEventListener('click', function () {
+                switchLevel(lv);
+            });
+            tabsEl.appendChild(btn);
+        });
+    }
+
+    // -----------------------------------------------------
+    // 5. 開啟 / 關閉 / 切換關卡流程
+    // -----------------------------------------------------
+    async function openLesson(lessonId) {
+        if (typeof window.stopAllAudio === 'function') {
+            window.stopAllAudio();
+        }
+        // 確保該課的重點詞語已從試算表套用到 DOM
+        if (typeof window.loadVocabForLesson === 'function') {
+            await window.loadVocabForLesson(lessonId);
+        }
+
+        const data = window.MasteryCore.parseLesson(lessonId);
+        if (!data) {
+            alert('這一課目前還沒有可練習的課文內容喔！');
+            return;
+        }
+
+        ensureModal();
+        state.lessonData = data;
+        state.completedLevels = {};
+        state.weakWords = {};
+        state.lv4Mode = 'typing';
+
+        modalEl.querySelector('#m-lesson-badge').textContent = data.lessonId;
+        modalEl.querySelector('#m-lesson-title').textContent = data.title + '｜精熟課文';
+
+        modalEl.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+
+        switchLevel(1);
+    }
+
+    function closeModal() {
+        stopModalAudio();
+        if (modalEl) {
+            modalEl.classList.remove('is-open');
+        }
+        document.body.style.overflow = '';
+    }
+
+    function switchLevel(lv) {
+        stopModalAudio();
+        state.currentLevel = lv;
+        state.queue = state.lessonData.sentences.map(function (_, idx) { return idx; });
+        state.queuePos = 0;
+        state.totalMistakes = 0;
+        state.totalPeeks = 0;
+        renderLevelTabs();
+        renderCurrent();
+    }
+
+    function buildStatusBarHtml(sent) {
+        const total = state.queue.length;
+        const currentNum = Math.min(state.queuePos + 1, total);
+        const pct = total > 0 ? Math.round((state.queuePos / total) * 100) : 0;
+
+        let audioHtml = '';
+        if (sent && sent.audioSrc) {
+            audioHtml =
+                '<div class="m-mini-audio">' +
+                    '<button type="button" class="m-audio-btn" id="m-play-audio" title="聽本段原音">' +
+                        '<i class="fas fa-play"></i>' +
+                    '</button>' +
+                    '<span>第 ' + sent.paraNum + ' 段原音</span>' +
+                '</div>';
+        }
+
+        return (
+            '<div class="m-status-bar">' +
+                '<div class="m-progress-info">' +
+                    '<span>第 ' + currentNum + ' / ' + total + ' 句</span>' +
+                    '<div class="m-progress-track">' +
+                        '<div class="m-progress-fill" style="width:' + pct + '%"></div>' +
+                    '</div>' +
+                '</div>' +
+                audioHtml +
+            '</div>'
+        );
+    }
+
+    function bindStatusBarAudio(stage, sent) {
+        const btn = stage.querySelector('#m-play-audio');
+        if (btn && sent && sent.audioSrc) {
+            btn.addEventListener('click', function () {
+                toggleModalAudio(sent.audioSrc, btn);
+            });
+        }
+    }
+
+    function renderCurrent() {
+        stopModalAudio();
+        const stage = modalEl.querySelector('#m-stage');
+        state.sentencePassed = false;
+        state.peekedThisSentence = false;
+
+        // 若本關所有句子都已完成，進入通關結算
+        if (state.queuePos >= state.queue.length) {
+            state.completedLevels[state.currentLevel] = true;
+            renderLevelTabs();
+            if (window.MasteryLevels && window.MasteryLevels.renderComplete) {
+                window.MasteryLevels.renderComplete(publicApi, stage);
+            }
+            return;
+        }
+
+        const sentIdx = state.queue[state.queuePos];
+        const sent = state.lessonData.sentences[sentIdx];
+
+        if (state.currentLevel === 1) {
+            renderLv1(stage, sent);
+        } else if (state.currentLevel === 4 && state.lv4Mode === 'flip') {
+            window.MasteryLevels.renderLv4Flip(publicApi, stage, sent);
+        } else {
+            window.MasteryLevels.renderBlankLevel(publicApi, stage, sent, state.currentLevel);
+        }
+    }
+
+    function requeueCurrentSentence() {
+        const currentSentIdx = state.queue[state.queuePos];
+        const remaining = state.queue.slice(state.queuePos + 1);
+        if (remaining.indexOf(currentSentIdx) === -1) {
+            state.queue.push(currentSentIdx);
+        }
+    }
+
+    function goNextSentence() {
+        state.queuePos++;
+        renderCurrent();
+    }
+
+    // -----------------------------------------------------
+    // 6. Lv.1 詞塊重組（點擊排序＋連錯 2 次自動洗牌護盾）
+    // -----------------------------------------------------
+    function initLv1Sentence(sent) {
+        state.lv1WrongStreak = 0;
+        const wordItems = [];
+        sent.tokens.forEach(function (tk, idx) {
+            if (tk.type === 'word') {
+                wordItems.push({ origIdx: idx, token: tk, used: false });
+            }
+        });
+        state.lv1Bank = window.MasteryCore.shuffleCards(wordItems);
+        state.lv1Slots = wordItems.map(function (item) {
+            return { targetIdx: item.origIdx, placedBankIdx: null };
+        });
+    }
+
+    function renderLv1(stage, sent, keepState) {
+        if (!keepState) {
+            initLv1Sentence(sent);
+        }
+
+        stage.innerHTML =
+            buildStatusBarHtml(sent) +
+            '<div class="m-instruction">' +
+                '<span><i class="fas fa-hand-pointer"></i> ' + LEVEL_META[1].desc + '</span>' +
+            '</div>' +
+            '<div class="m-answer-zone" id="m-lv1-zone"></div>' +
+            '<div class="m-word-bank" id="m-lv1-bank"></div>' +
+            '<div class="m-feedback" id="m-feedback"></div>' +
+            '<div class="m-actions" id="m-actions"></div>';
+
+        bindStatusBarAudio(stage, sent);
+        drawLv1Board(stage, sent);
+    }
+
+    function drawLv1Board(stage, sent) {
+        const zone = stage.querySelector('#m-lv1-zone');
+        const bank = stage.querySelector('#m-lv1-bank');
+        const actions = stage.querySelector('#m-actions');
+        const feedback = stage.querySelector('#m-feedback');
+
+        zone.innerHTML = '';
+        zone.classList.toggle('is-success', state.sentencePassed);
+
+        const nextEmptySlotIdx = state.lv1Slots.findIndex(function (s) {
+            return s.placedBankIdx === null;
+        });
+
+        let slotCursor = 0;
+        sent.tokens.forEach(function (tk) {
+            if (tk.type === 'punct') {
+                const pSpan = document.createElement('span');
+                pSpan.className = 'm-punct';
+                pSpan.textContent = tk.text;
+                zone.appendChild(pSpan);
+                return;
+            }
+
+            const mySlotIdx = slotCursor++;
+            const slotObj = state.lv1Slots[mySlotIdx];
+            const slotEl = document.createElement('div');
+            slotEl.className = 'm-slot';
+            slotEl.dataset.slotIdx = mySlotIdx;
+
+            if (slotObj.placedBankIdx !== null) {
+                const bankItem = state.lv1Bank[slotObj.placedBankIdx];
+                slotEl.classList.add('is-filled');
+                slotEl.innerHTML = buildWordStackHtml(bankItem.token, mySlotIdx % 2 === 1);
+                if (!state.sentencePassed) {
+                    slotEl.addEventListener('click', function () {
+                        bankItem.used = false;
+                        slotObj.placedBankIdx = null;
+                        feedback.className = 'm-feedback';
+                        feedback.textContent = '';
+                        drawLv1Board(stage, sent);
+                    });
+                }
+            } else if (mySlotIdx === nextEmptySlotIdx && !state.sentencePassed) {
+                slotEl.classList.add('is-next');
+            }
+
+            zone.appendChild(slotEl);
+        });
+
+        // 渲染下方詞塊庫
+        bank.innerHTML = '';
+        state.lv1Bank.forEach(function (item, bIdx) {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'm-chip' + (item.token.vocab ? ' is-vocab' : '') + (item.used ? ' used' : '');
+            chip.innerHTML =
+                '<span class="m-tl">' + escapeHtml(item.token.tl) + '</span>' +
+                '<span class="m-han">' + escapeHtml(item.token.han) + '</span>';
+
+            if (!item.used && !state.sentencePassed) {
+                chip.addEventListener('click', function () {
+                    const emptyIdx = state.lv1Slots.findIndex(function (s) {
+                        return s.placedBankIdx === null;
+                    });
+                    if (emptyIdx === -1) return;
+                    item.used = true;
+                    state.lv1Slots[emptyIdx].placedBankIdx = bIdx;
+                    feedback.className = 'm-feedback';
+                    feedback.textContent = '';
+                    drawLv1Board(stage, sent);
+                });
+            }
+            bank.appendChild(chip);
+        });
+
+        // 渲染底部按鈕
+        actions.innerHTML = '';
+        if (state.sentencePassed) {
+            const nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.className = 'm-btn m-btn-success';
+            nextBtn.innerHTML = '下一句 <i class="fas fa-arrow-right"></i>';
+            nextBtn.addEventListener('click', goNextSentence);
+            actions.appendChild(nextBtn);
+            return;
+        }
+
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'm-btn m-btn-secondary';
+        resetBtn.innerHTML = '<i class="fas fa-undo"></i> 全部重排';
+        resetBtn.addEventListener('click', function () {
+            state.lv1Bank.forEach(function (b) { b.used = false; });
+            state.lv1Slots.forEach(function (s) { s.placedBankIdx = null; });
+            feedback.className = 'm-feedback';
+            feedback.textContent = '';
+            drawLv1Board(stage, sent);
+        });
+
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.className = 'm-btn m-btn-primary';
+        checkBtn.innerHTML = '<i class="fas fa-check"></i> 檢查順序';
+        checkBtn.addEventListener('click', function () {
+            checkLv1Answer(stage, sent);
+        });
+
+        actions.appendChild(resetBtn);
+        actions.appendChild(checkBtn);
+    }
+
+    function checkLv1Answer(stage, sent) {
+        const feedback = stage.querySelector('#m-feedback');
+        const hasEmpty = state.lv1Slots.some(function (s) { return s.placedBankIdx === null; });
+        if (hasEmpty) {
+            feedback.className = 'm-feedback warn';
+            feedback.textContent = '還有空格沒放滿喔，請把詞卡都放上去再檢查！';
+            return;
+        }
+
+        let wrongCount = 0;
+        const slotEls = stage.querySelectorAll('.m-slot');
+
+        state.lv1Slots.forEach(function (slotObj, idx) {
+            const targetToken = sent.tokens[slotObj.targetIdx];
+            const placedToken = state.lv1Bank[slotObj.placedBankIdx].token;
+            // 允許句中出現相同詞彙（例如兩個「一塊」）互換仍判對
+            const isMatch = placedToken.han === targetToken.han && placedToken.tl === targetToken.tl;
+            if (!isMatch) {
+                wrongCount++;
+                recordWeakWord(targetToken);
+                if (slotEls[idx]) slotEls[idx].classList.add('is-wrong');
+            }
+        });
+
+        if (wrongCount === 0) {
+            state.sentencePassed = true;
+            feedback.className = 'm-feedback ok';
+            feedback.textContent = '太棒了！順序完全正確！';
+            drawLv1Board(stage, sent);
+        } else {
+            state.totalMistakes++;
+            state.lv1WrongStreak++;
+            if (state.lv1WrongStreak >= 2) {
+                feedback.className = 'm-feedback err';
+                feedback.textContent = '連續錯 2 次囉！卡片已重新洗牌，再仔細看一次語序！';
+                setTimeout(function () {
+                    initLv1Sentence(sent);
+                    drawLv1Board(stage, sent);
+                }, 900);
+            } else {
+                feedback.className = 'm-feedback err';
+                feedback.textContent = '有 ' + wrongCount + ' 個詞塊位置不對喔！點選紅色格子即可退回調整。';
+            }
+        }
+    }
+
+    // -----------------------------------------------------
+    // 7. 匯出介面給下段 Lv.2~Lv.4 模組使用
+    // -----------------------------------------------------
+    const publicApi = {
+        state: state,
+        LEVEL_META: LEVEL_META,
+        escapeHtml: escapeHtml,
+        buildWordStackHtml: buildWordStackHtml,
+        buildStatusBarHtml: buildStatusBarHtml,
+        bindStatusBarAudio: bindStatusBarAudio,
+        recordWeakWord: recordWeakWord,
+        requeueCurrentSentence: requeueCurrentSentence,
+        goNextSentence: goNextSentence,
+        switchLevel: switchLevel,
+        renderCurrent: renderCurrent,
+        closeModal: closeModal,
+        toggleModalAudio: toggleModalAudio,
+        init: function () {
+            injectLaunchButtons();
+        }
+    };
+
+    return publicApi;
+})();
+/* =========================================================
+   台語課文系統 - 精熟課文模組 (mastery.js - 末段)
+   包含：Lv.2 生詞蒸發、Lv.3 單軌消融、Lv.4 全盲重現（拼寫／蓋牌）、
+        平板台羅快捷鍵盤、長按偷看 1.5 秒、通關結算與自動啟動
+   ========================================================= */
+
+window.MasteryLevels = (function () {
+    'use strict';
+
+    let lastFocusedInput = null;
+
+    // -----------------------------------------------------
+    // 1. 決定本句要挖空的詞塊索引
+    // -----------------------------------------------------
+    function pickBlankIndices(tokens, level) {
+        const trainableIndices = [];
+        const vocabIndices = [];
+
+        tokens.forEach(function (tk, idx) {
+            if (tk.type === 'word' && tk.trainable) {
+                trainableIndices.push(idx);
+                if (tk.vocab) vocabIndices.push(idx);
+            }
+        });
+
+        const blankSet = new Set();
+        if (trainableIndices.length === 0) return blankSet;
+
+        // Lv.4 聽音拼寫：全句可測詞塊皆挖空
+        if (level === 4) {
+            trainableIndices.forEach(function (i) { blankSet.add(i); });
+            return blankSet;
+        }
+
+        // Lv.2 生詞蒸發：優先專挖試算表標記的重點詞語
+        if (level === 2) {
+            if (vocabIndices.length > 0) {
+                vocabIndices.forEach(function (i) { blankSet.add(i); });
+                return blankSet;
+            }
+            // 若該句無標記重點詞語，自動挑出約 30% 較長詞彙作為保底題目
+            const fallbackCount = Math.max(1, Math.min(4, Math.round(trainableIndices.length * 0.35)));
+            const sorted = trainableIndices.slice().sort(function (a, b) {
+                return tokens[b].tl.length - tokens[a].tl.length;
+            });
+            sorted.slice(0, fallbackCount).forEach(function (i) { blankSet.add(i); });
+            return blankSet;
+        }
+
+        // Lv.3 單軌消融：隱藏約 60% 台羅（重點詞優先，其餘依詞長均勻補齊）
+        const targetCount = Math.max(
+            Math.min(2, trainableIndices.length),
+            Math.round(trainableIndices.length * 0.6)
+        );
+        vocabIndices.forEach(function (i) { blankSet.add(i); });
+
+        const others = trainableIndices
+            .filter(function (i) { return !blankSet.has(i); })
+            .sort(function (a, b) {
+                return tokens[b].tl.length - tokens[a].tl.length;
+            });
+
+        for (let k = 0; k < others.length && blankSet.size < targetCount; k++) {
+            blankSet.add(others[k]);
+        }
+        return blankSet;
+    }
+
+    // -----------------------------------------------------
+    // 2. 輸入框即時數字轉調號 + 平板快捷鍵工具列
+    // -----------------------------------------------------
+    function applyConversionWithCursor(inputEl) {
+        const val = inputEl.value;
+        const start = inputEl.selectionStart || 0;
+        const convertedAll = window.MasteryCore.convertNumbersToTailo(val);
+        if (convertedAll !== val) {
+            const convertedBefore = window.MasteryCore.convertNumbersToTailo(val.slice(0, start));
+            inputEl.value = convertedAll;
+            const newPos = convertedBefore.length;
+            inputEl.setSelectionRange(newPos, newPos);
+        }
+    }
+
+    function insertIntoActiveInput(textToInsert, isBackspace) {
+        const el = lastFocusedInput;
+        if (!el || el.disabled) return;
+
+        el.focus();
+        const start = el.selectionStart !== null ? el.selectionStart : el.value.length;
+        const end = el.selectionEnd !== null ? el.selectionEnd : el.value.length;
+
+        if (isBackspace) {
+            if (start !== end) {
+                el.value = el.value.slice(0, start) + el.value.slice(end);
+                el.setSelectionRange(start, start);
+            } else if (start > 0) {
+                el.value = el.value.slice(0, start - 1) + el.value.slice(end);
+                el.setSelectionRange(start - 1, start - 1);
+            }
+        } else {
+            el.value = el.value.slice(0, start) + textToInsert + el.value.slice(end);
+            const nextPos = start + textToInsert.length;
+            el.setSelectionRange(nextPos, nextPos);
+            applyConversionWithCursor(el);
+        }
+
+        el.classList.remove('is-wrong', 'is-almost');
+    }
+
+    function buildToneBarHtml() {
+        const keys = [
+            { label: '2 á', val: '2' },
+            { label: '3 à', val: '3' },
+            { label: '5 â', val: '5' },
+            { label: '7 ā', val: '7' },
+            { label: '8 a̍', val: '8' },
+            { label: '-', val: '-' },
+            { label: '--', val: '--' },
+            { label: 'nn', val: 'nn' },
+            { label: 'oo', val: 'oo' },
+            { label: '⌫', val: 'BACKSPACE' }
+        ];
+        const btns = keys.map(function (k) {
+            return '<button type="button" class="m-tone-key" data-key="' + k.val + '">' + k.label + '</button>';
+        }).join('');
+
+        return (
+            '<div class="m-tone-bar" id="m-tone-bar">' +
+                '<span class="m-tone-label">平板台羅快捷鍵：</span>' +
+                btns +
+            '</div>'
+        );
+    }
+
+    function bindToneBar(stage) {
+        const bar = stage.querySelector('#m-tone-bar');
+        if (!bar) return;
+        bar.querySelectorAll('.m-tone-key').forEach(function (btn) {
+            // 使用 pointerdown + preventDefault，避免平板點擊快捷鍵時收起鍵盤或失焦
+            btn.addEventListener('pointerdown', function (e) {
+                e.preventDefault();
+                const key = btn.getAttribute('data-key');
+                if (key === 'BACKSPACE') {
+                    insertIntoActiveInput('', true);
+                } else {
+                    insertIntoActiveInput(key, false);
+                }
+            });
+        });
+    }
+
+    // -----------------------------------------------------
+    // 3. Lv.2 / Lv.3 / Lv.4（聽音拼寫）共用渲染與判分
+    // -----------------------------------------------------
+    function buildLv4ModeSwitchHtml(activeMode) {
+        return (
+            '<div class="m-mode-switch">' +
+                '<button type="button" class="m-mode-btn' + (activeMode === 'typing' ? ' active' : '') + '" data-mode="typing">' +
+                    '<i class="fas fa-keyboard"></i> 聽音拼寫' +
+                '</button>' +
+                '<button type="button" class="m-mode-btn' + (activeMode === 'flip' ? ' active' : '') + '" data-mode="flip">' +
+                    '<i class="fas fa-clone"></i> 蓋牌自檢' +
+                '</button>' +
+            '</div>'
+        );
+    }
+
+    function bindLv4Switch(api, stage) {
+        stage.querySelectorAll('.m-mode-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const mode = btn.getAttribute('data-mode');
+                if (api.state.lv4Mode !== mode) {
+                    api.state.lv4Mode = mode;
+                    api.renderCurrent();
+                }
+            });
+        });
+    }
+
+    function renderBlankLevel(api, stage, sent, level) {
+        const blankSet = pickBlankIndices(sent.tokens, level);
+        const modeSwitchHtml = level === 4 ? buildLv4ModeSwitchHtml('typing') : '';
+
+        stage.innerHTML =
+            api.buildStatusBarHtml(sent) +
+            '<div class="m-instruction">' +
+                '<span><i class="fas fa-pen"></i> ' + api.LEVEL_META[level].desc + '</span>' +
+                modeSwitchHtml +
+            '</div>' +
+            '<div class="m-sentence-flow" id="m-sentence-flow"></div>' +
+            buildToneBarHtml() +
+            '<div class="m-feedback" id="m-feedback"></div>' +
+            '<div class="m-actions" id="m-actions"></div>';
+
+        api.bindStatusBarAudio(stage, sent);
+        if (level === 4) bindLv4Switch(api, stage);
+
+        const flow = stage.querySelector('#m-sentence-flow');
+        const blankEntries = [];
+        let wordVisualIdx = 0;
+
+        sent.tokens.forEach(function (tk, idx) {
+            if (tk.type === 'punct') {
+                const pSpan = document.createElement('span');
+                pSpan.className = 'm-punct';
+                pSpan.textContent = tk.text;
+                flow.appendChild(pSpan);
+                return;
+            }
+
+            const isAlt = wordVisualIdx % 2 === 1;
+            wordVisualIdx++;
+
+            // 非挖空詞塊：直接顯示完整雙軌
+            if (!blankSet.has(idx)) {
+                const holder = document.createElement('span');
+                holder.innerHTML = api.buildWordStackHtml(tk, isAlt);
+                flow.appendChild(holder.firstChild);
+                return;
+            }
+
+            // 挖空詞塊
+            const wrap = document.createElement('div');
+            wrap.className = 'm-blank-wrap';
+
+            const clue = document.createElement('span');
+            if (level === 4) {
+                const sylCount = tk.tl.split(/-+/).filter(Boolean).length;
+                clue.className = 'm-blank-clue is-blind';
+                clue.textContent = sylCount + ' 音節';
+            } else {
+                clue.className = 'm-blank-clue' + (tk.vocab ? '' : ' no-bg');
+                clue.textContent = tk.han;
+            }
+
+            const inputRow = document.createElement('div');
+            inputRow.className = 'm-blank-input-row';
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'm-blank-input';
+            input.autocomplete = 'off';
+            input.autocapitalize = 'none';
+            input.spellcheck = false;
+            input.style.width = Math.max(96, Math.min(230, tk.tl.length * 13 + 26)) + 'px';
+
+            if (level === 3) {
+                input.placeholder = window.MasteryCore.makeSyllableHint(tk.tl);
+            } else if (level === 4) {
+                input.placeholder = '聽音輸入台羅';
+            } else {
+                input.placeholder = '輸入台羅';
+            }
+
+            input.addEventListener('focus', function () {
+                lastFocusedInput = input;
+            });
+
+            input.addEventListener('input', function (e) {
+                if (e.isComposing) return;
+                applyConversionWithCursor(input);
+                input.classList.remove('is-wrong', 'is-almost');
+            });
+
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const nextPending = blankEntries.find(function (entry) {
+                        return entry.input !== input && !entry.input.disabled && !entry.input.classList.contains('is-correct');
+                    });
+                    if (nextPending) {
+                        nextPending.input.focus();
+                    } else {
+                        checkBlankAnswers(api, stage, blankEntries);
+                    }
+                }
+            });
+
+            // 長按偷看按鈕 (1.5 秒自動收回)
+            const peekBtn = document.createElement('button');
+            peekBtn.type = 'button';
+            peekBtn.className = 'm-peek-btn';
+            peekBtn.title = '長按偷看答案 1.5 秒';
+            peekBtn.innerHTML = '<i class="fas fa-eye"></i>';
+
+            let peekTimer = null;
+            let popupEl = null;
+
+            function hidePeek() {
+                if (peekTimer) {
+                    clearTimeout(peekTimer);
+                    peekTimer = null;
+                }
+                peekBtn.classList.remove('peeking');
+                if (popupEl && popupEl.parentNode) {
+                    popupEl.parentNode.removeChild(popupEl);
+                }
+                popupEl = null;
+            }
+
+            peekBtn.addEventListener('pointerdown', function (e) {
+                e.preventDefault();
+                if (api.state.sentencePassed) return;
+                hidePeek();
+
+                peekBtn.classList.add('peeking');
+                popupEl = document.createElement('div');
+                popupEl.className = 'm-peek-popup';
+                popupEl.textContent = level === 4 ? (tk.han + '｜' + tk.tl) : tk.tl;
+                wrap.appendChild(popupEl);
+
+                // 記錄偷看狀態（本句必須無偷看再練一次）
+                if (!input.dataset.peeked) {
+                    input.dataset.peeked = 'true';
+                    input.classList.add('is-peeked');
+                    api.state.totalPeeks++;
+                    api.recordWeakWord(tk);
+                }
+                api.state.peekedThisSentence = true;
+
+                peekTimer = setTimeout(hidePeek, 1500);
+            });
+
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (evtName) {
+                peekBtn.addEventListener(evtName, hidePeek);
+            });
+
+            inputRow.appendChild(input);
+            inputRow.appendChild(peekBtn);
+            wrap.appendChild(clue);
+            wrap.appendChild(inputRow);
+            flow.appendChild(wrap);
+
+            blankEntries.push({ token: tk, input: input, clue: clue });
+        });
+
+        bindToneBar(stage);
+
+        // 預設聚焦第一格（方便平板點選快捷鍵）
+        if (blankEntries.length > 0) {
+            lastFocusedInput = blankEntries[0].input;
+        }
+
+        renderBlankActions(api, stage, blankEntries);
+    }
+
+    function renderBlankActions(api, stage, blankEntries) {
+        const actions = stage.querySelector('#m-actions');
+        actions.innerHTML = '';
+
+        if (api.state.sentencePassed) {
+            const nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.className = 'm-btn m-btn-success';
+            nextBtn.innerHTML = '下一句 <i class="fas fa-arrow-right"></i>';
+            nextBtn.addEventListener('click', api.goNextSentence);
+            actions.appendChild(nextBtn);
+            return;
+        }
+
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.className = 'm-btn m-btn-primary';
+        checkBtn.innerHTML = '<i class="fas fa-check"></i> 檢查答案';
+        checkBtn.addEventListener('click', function () {
+            checkBlankAnswers(api, stage, blankEntries);
+        });
+        actions.appendChild(checkBtn);
+    }
+
+    function checkBlankAnswers(api, stage, blankEntries) {
+        const feedback = stage.querySelector('#m-feedback');
+        let almostCount = 0;
+        let wrongCount = 0;
+        let firstProblemInput = null;
+
+        blankEntries.forEach(function (entry) {
+            const input = entry.input;
+            // 送出前再做一次數字轉調號
+            applyConversionWithCursor(input);
+
+            const verdict = window.MasteryCore.compareTailo(input.value, entry.token.tl);
+            input.classList.remove('is-correct', 'is-almost', 'is-wrong');
+
+            if (verdict === 'correct') {
+                input.classList.add('is-correct');
+                input.value = entry.token.tl; // 統一顯示標準連字號格式
+                input.disabled = true;
+                if (api.state.currentLevel === 4) {
+                    entry.clue.className = 'm-blank-clue' + (entry.token.vocab ? '' : ' no-bg');
+                    entry.clue.textContent = entry.token.han;
+                }
+            } else if (verdict === 'almost') {
+                almostCount++;
+                input.classList.add('is-almost');
+                api.recordWeakWord(entry.token);
+                if (!firstProblemInput) firstProblemInput = input;
+            } else {
+                wrongCount++;
+                input.classList.add('is-wrong');
+                api.recordWeakWord(entry.token);
+                if (!firstProblemInput) firstProblemInput = input;
+            }
+        });
+
+        if (wrongCount === 0 && almostCount === 0) {
+            api.state.sentencePassed = true;
+            if (api.state.peekedThisSentence) {
+                api.requeueCurrentSentence();
+                feedback.className = 'm-feedback warn';
+                feedback.textContent = '答對了！但剛才有偷看，這句已排到本關最後，等一下不偷看再過一次！';
+            } else {
+                feedback.className = 'm-feedback ok';
+                feedback.textContent = '全對！完全靠自己拼出來了！';
+            }
+            renderBlankActions(api, stage, blankEntries);
+            return;
+        }
+
+        api.state.totalMistakes++;
+        if (wrongCount === 0 && almostCount > 0) {
+            feedback.className = 'm-feedback warn';
+            feedback.textContent = '差一點點！黃框字詞的拼字完全正確，請再檢查一下聲調喔！';
+        } else {
+            feedback.className = 'm-feedback err';
+            feedback.textContent =
+                '還有 ' + (wrongCount + almostCount) + ' 格需要修正（紅框：拼字有誤，黃框：聲調有誤），卡關可長按眼睛偷看。';
+        }
+
+        if (firstProblemInput) {
+            firstProblemInput.focus();
+            lastFocusedInput = firstProblemInput;
+        }
+    }
+
+    // -----------------------------------------------------
+    // 4. Lv.4 蓋牌自檢模式（無錄音：聽原音默唸 -> 翻牌核對）
+    // -----------------------------------------------------
+    function renderLv4Flip(api, stage, sent) {
+        const wordCount = sent.tokens.filter(function (t) { return t.type === 'word'; }).length;
+
+        stage.innerHTML =
+            api.buildStatusBarHtml(sent) +
+            '<div class="m-instruction">' +
+                '<span><i class="fas fa-clone"></i> ' + api.LEVEL_META[4].desc + '</span>' +
+                buildLv4ModeSwitchHtml('flip') +
+            '</div>' +
+            '<div class="m-flip-card">' +
+                '<p class="m-flip-prompt">本句共 <strong>' + wordCount + '</strong> 個詞（第 ' + sent.paraNum + ' 段）。<br>請先聽上方原音，試著不看課文唸出或默唸整句，再按下翻牌核對！</p>' +
+                '<div id="m-flip-reveal-area"></div>' +
+            '</div>' +
+            '<div class="m-feedback" id="m-feedback"></div>' +
+            '<div class="m-actions" id="m-actions"></div>';
+
+        api.bindStatusBarAudio(stage, sent);
+        bindLv4Switch(api, stage);
+
+        const revealArea = stage.querySelector('#m-flip-reveal-area');
+        const actions = stage.querySelector('#m-actions');
+
+        const flipBtn = document.createElement('button');
+        flipBtn.type = 'button';
+        flipBtn.className = 'm-btn m-btn-primary';
+        flipBtn.innerHTML = '<i class="fas fa-eye"></i> 翻牌核對課文';
+
+        flipBtn.addEventListener('click', function () {
+            let wIdx = 0;
+            const htmlParts = sent.tokens.map(function (tk) {
+                if (tk.type === 'punct') {
+                    return '<span class="m-punct">' + api.escapeHtml(tk.text) + '</span>';
+                }
+                const html = api.buildWordStackHtml(tk, wIdx % 2 === 1);
+                wIdx++;
+                return html;
+            });
+
+            revealArea.innerHTML = '<div class="m-flip-answer">' + htmlParts.join('') + '</div>';
+
+            actions.innerHTML = '';
+
+            const retryBtn = document.createElement('button');
+            retryBtn.type = 'button';
+            retryBtn.className = 'm-btn m-btn-warn';
+            retryBtn.innerHTML = '<i class="fas fa-redo"></i> 還卡卡的，稍後再練';
+            retryBtn.addEventListener('click', function () {
+                sent.tokens.forEach(function (tk) {
+                    if (tk.type === 'word' && tk.vocab) api.recordWeakWord(tk);
+                });
+                api.requeueCurrentSentence();
+                api.goNextSentence();
+            });
+
+            const passBtn = document.createElement('button');
+            passBtn.type = 'button';
+            passBtn.className = 'm-btn m-btn-success';
+            passBtn.innerHTML = '<i class="fas fa-check-circle"></i> 順暢唸出來了！';
+            passBtn.addEventListener('click', api.goNextSentence);
+
+            actions.appendChild(retryBtn);
+            actions.appendChild(passBtn);
+        });
+
+        actions.appendChild(flipBtn);
+    }
+
+    // -----------------------------------------------------
+    // 5. 關卡通關結算畫面（含本課弱點詞彙統計）
+    // -----------------------------------------------------
+    function renderComplete(api, stage) {
+        const lv = api.state.currentLevel;
+        const sentCount = api.state.lessonData.sentences.length;
+
+        // 整理最常卡關／偷看的詞彙前 8 名
+        const weakEntries = Object.keys(api.state.weakWords)
+            .map(function (key) {
+                const parts = key.split('|');
+                return { han: parts[0], tl: parts[1] || '', count: api.state.weakWords[key] };
+            })
+            .sort(function (a, b) { return b.count - a.count; })
+            .slice(0, 8);
+
+        let weakHtml = '';
+        if (weakEntries.length > 0) {
+            const tags = weakEntries.map(function (w) {
+                return '<span class="m-weak-tag"><strong>' + api.escapeHtml(w.han) + '</strong> ' + api.escapeHtml(w.tl) + '</span>';
+            }).join('');
+            weakHtml =
+                '<div class="m-weak-list">' +
+                    '<strong><i class="fas fa-exclamation-triangle"></i> 本課容易卡關的詞彙（建議多唸兩次）：</strong>' +
+                    '<div class="m-weak-tags">' + tags + '</div>' +
+                '</div>';
+        }
+
+        const nextLvBtnHtml = lv < 4
+            ? '<button type="button" class="m-btn m-btn-success" id="m-next-lv-btn">挑戰 ' + api.LEVEL_META[lv + 1].name + ' <i class="fas fa-arrow-right"></i></button>'
+            : '';
+
+        stage.innerHTML =
+            '<div class="m-complete-box">' +
+                '<div class="m-complete-icon"><i class="fas fa-trophy"></i></div>' +
+                '<div class="m-complete-title">' + api.LEVEL_META[lv].name + ' 通關完成！</div>' +
+                '<div class="m-stats-grid">' +
+                    '<div class="m-stat-card">' +
+                        '<div class="m-stat-num">' + sentCount + '</div>' +
+                        '<div class="m-stat-label">完成句數</div>' +
+                    '</div>' +
+                    '<div class="m-stat-card">' +
+                        '<div class="m-stat-num">' + api.state.totalMistakes + '</div>' +
+                        '<div class="m-stat-label">本關修正次數</div>' +
+                    '</div>' +
+                    '<div class="m-stat-card">' +
+                        '<div class="m-stat-num">' + api.state.totalPeeks + '</div>' +
+                        '<div class="m-stat-label">長按偷看次數</div>' +
+                    '</div>' +
+                '</div>' +
+                weakHtml +
+                '<div class="m-actions">' +
+                    '<button type="button" class="m-btn m-btn-secondary" id="m-replay-lv-btn"><i class="fas fa-redo"></i> 再練一次本關</button>' +
+                    nextLvBtnHtml +
+                    '<button type="button" class="m-btn m-btn-primary" id="m-back-lesson-btn"><i class="fas fa-book-open"></i> 返回課文</button>' +
+                '</div>' +
+            '</div>';
+
+        stage.querySelector('#m-replay-lv-btn').addEventListener('click', function () {
+            api.switchLevel(lv);
+        });
+        stage.querySelector('#m-back-lesson-btn').addEventListener('click', api.closeModal);
+
+        const nextLvBtn = stage.querySelector('#m-next-lv-btn');
+        if (nextLvBtn) {
+            nextLvBtn.addEventListener('click', function () {
+                api.switchLevel(lv + 1);
+            });
+        }
+    }
+
+    return {
+        renderBlankLevel: renderBlankLevel,
+        renderLv4Flip: renderLv4Flip,
+        renderComplete: renderComplete
+    };
+})();
+
+// 網頁載入完成後，自動在有課文的章節底部加上「精熟課文」按鈕
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+        window.MasteryApp.init();
+    });
+} else {
+    window.MasteryApp.init();
+}
