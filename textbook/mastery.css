@@ -556,46 +556,219 @@
 }
 
 /* 平板台羅快捷輸入工具列 */
+/* 輸入法提醒橫幅 */
+.m-input-notice {
+    background-color: #fffbeb;
+    border-bottom: 1px solid #fde68a;
+    color: #92400e;
+    font-size: 14px;
+    font-weight: bold;
+    text-align: center;
+    padding: 7px 14px;
+    flex-shrink: 0;
+    line-height: 1.4;
+}
+
+/* 平板台羅快捷輸入工具列（參考 1~9 聲調排，改為精熟課文淺藍配色） */
 .m-tone-bar {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    background-color: #e2e8f0;
-    padding: 10px 12px;
+    flex-direction: column;
+    gap: 8px;
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    padding: 10px;
     border-radius: 12px;
     margin-bottom: 16px;
 }
 
-.m-tone-label {
-    font-size: 13px;
-    font-weight: bold;
-    color: #475569;
-    margin-right: 4px;
+.m-kb-row {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    gap: 5px;
+    width: 100%;
 }
 
-.m-tone-key {
-    background-color: #ffffff;
+.m-tone-keys-group {
+    position: relative;
+    display: flex;
+    flex: 1;
+    gap: 5px;
+}
+
+/* 基礎按鍵樣式 */
+.m-key {
+    position: relative;
+    background: #ffffff;
     color: #1e293b;
-    border: 1px solid #cbd5e1;
+    border: 2px solid #cbd5e1;
     border-radius: 8px;
-    padding: 6px 12px;
-    min-width: 40px;
+    min-height: 48px;
+    min-width: 24px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
     font-family: tauhu-oo, sans-serif;
-    font-size: 16px;
+    font-size: 20px;
     font-weight: bold;
     cursor: pointer;
-    box-shadow: 0 2px 0 #cbd5e1;
+    transition: background-color 0.1s, transform 0.1s, box-shadow 0.1s;
+    padding: 0 1px;
     user-select: none;
     -webkit-user-select: none;
     touch-action: manipulation;
 }
 
-.m-tone-key:active {
-    transform: translateY(2px);
+/* 啟用聲調鍵（精熟課文主藍發光框） */
+.m-key.m-active-key {
+    background: #eff6ff;
+    border-color: #3b82f6;
+    box-shadow: 0 2px 6px rgba(59, 130, 246, 0.22);
+    color: #1d4ed8;
+}
+
+.m-key.m-active-key:hover {
+    background: #dbeafe;
+}
+
+.m-key.m-active-key:active {
+    background: #2563eb;
+    border-color: #1d4ed8;
+    color: #ffffff;
+    transform: scale(0.92);
+}
+
+/* 禁用樣式（第 6 聲） */
+.m-key.m-disabled-key {
+    background: #e2e8f0;
+    border-color: #cbd5e1;
+    color: #94a3b8;
     box-shadow: none;
-    background-color: #dbeafe;
+    pointer-events: none;
+}
+
+.m-key[data-key="6"] {
+    flex: 0.65;
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+/* 右側紅色退格鍵（呼應導覽列紅） */
+.m-key.m-del-key {
+    flex: 0.9;
+    background: #fef2f2;
+    border-color: #ef4444;
+    color: #dc2626;
+    box-shadow: 0 2px 6px rgba(239, 68, 68, 0.18);
+    font-size: 18px;
+}
+
+.m-key.m-del-key:active {
+    background: #ef4444;
+    color: #ffffff;
+    transform: scale(0.92);
+}
+
+/* 第二列輔助符號鍵 (-, --, nn, oo) */
+.m-kb-helpers {
+    gap: 6px;
+}
+
+.m-key.m-helper-key {
+    min-height: 36px;
+    font-size: 16px;
+    background: #ffffff;
+    border: 1.5px solid #94a3b8;
+    color: #334155;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.m-key.m-helper-key:active {
+    background: #334155;
+    border-color: #334155;
+    color: #ffffff;
+    transform: scale(0.94);
+}
+
+/* 左上角聲調數字 */
+.m-tone-num {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    font-size: 10px;
+    color: #94a3b8;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.m-key.m-active-key .m-tone-num {
+    color: #2563eb;
+}
+
+.m-key.m-active-key:active .m-tone-num {
+    color: #ffffff;
+}
+
+/* 中央 SVG 聲調符號與入聲 ptkh 四格 */
+.m-tone-symbol {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding-top: 5px;
+}
+
+.m-tone-svg-unified {
+    width: 18px;
+    height: 25px;
+    overflow: visible;
+    display: block;
+}
+
+.m-checked-tone-group {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    line-height: 1;
+    gap: 1px;
+}
+
+.m-checked-tone-group .m-tone-svg-unified {
+    width: 12px;
+    height: 25px;
+}
+
+.m-checked-tone-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0px 1px;
+    font-size: 8.5px;
+    margin-bottom: 2px;
+    text-align: center;
+    line-height: 0.92;
+    font-family: Arial, sans-serif;
+    color: #64748b;
+}
+
+.m-key.m-active-key .m-checked-tone-grid {
+    color: #1d4ed8;
+}
+
+.m-key.m-active-key:active .m-checked-tone-grid {
+    color: #ffffff;
+}
+
+/* 矮螢幕／平板橫向自適應縮小 */
+@media (max-height: 700px) {
+    .m-kb-row, .m-tone-keys-group { gap: 3px; }
+    .m-key { min-height: 36px; font-size: 15px; }
+    .m-key.m-helper-key { min-height: 30px; font-size: 14px; }
+    .m-tone-svg-unified { width: 14px; height: 19px; }
+    .m-checked-tone-group .m-tone-svg-unified { width: 10px; height: 19px; }
+    .m-checked-tone-grid { font-size: 7px; }
 }
 
 /* =========================================================
