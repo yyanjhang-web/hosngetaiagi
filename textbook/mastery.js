@@ -586,6 +586,7 @@ window.MasteryApp = (function () {
                 '</button>' +
             '</div>' +
             '<div class="m-level-tabs" id="m-level-tabs"></div>' +
+            '<div class="m-input-notice">輸入羅馬字時，請一律長按🌐切換為英文輸入法(不要使用注音或台語輸入法)</div>' +
             '<div class="m-body">' +
                 '<div class="m-stage" id="m-stage"></div>' +
             '</div>';
@@ -1075,28 +1076,75 @@ window.MasteryLevels = (function () {
 
         el.classList.remove('is-wrong', 'is-almost');
     }
+function buildToneSvg(tone) {
+        // 4 聲與 8 聲（入聲 ptkh 四格）
+        if (tone === '4' || tone === '8') {
+            const mark8 = tone === '8'
+                ? '<line x1="6.5" y1="3.5" x2="6.5" y2="10.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'
+                : '';
+            return (
+                '<div class="m-checked-tone-group">' +
+                    '<svg class="m-tone-svg-unified" viewBox="0 0 13 25" aria-hidden="true">' +
+                        mark8 +
+                        '<circle cx="6.5" cy="18" r="4.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2,1.6"/>' +
+                    '</svg>' +
+                    '<div class="m-checked-tone-grid"><span>p</span><span>t</span><span>k</span><span>h</span></div>' +
+                '</div>'
+            );
+        }
+
+        // 其餘聲調符號（1, 2, 3, 5, 6, 7, 9）
+        const marks = {
+            '1': '',
+            '2': '<line x1="7" y1="10.5" x2="11.5" y2="4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+            '3': '<line x1="11" y1="10.5" x2="6.5" y2="4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+            '5': '<polyline points="5.5,10.5 9,5 12.5,10.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+            '6': '<polyline points="5.5,5.5 9,10.5 12.5,5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+            '7': '<line x1="4.5" y1="7.5" x2="13.5" y2="7.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+            '9': '<line x1="5" y1="10.5" x2="8.5" y2="4.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>' +
+                 '<line x1="9.5" y1="10.5" x2="13" y2="4.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>'
+        };
+
+        return (
+            '<svg class="m-tone-svg-unified" viewBox="0 0 18 25" aria-hidden="true">' +
+                (marks[tone] || '') +
+                '<circle cx="9" cy="18" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2,1.6"/>' +
+            '</svg>'
+        );
+    }
 
     function buildToneBarHtml() {
-        const keys = [
-            { label: '2 á', val: '2' },
-            { label: '3 à', val: '3' },
-            { label: '5 â', val: '5' },
-            { label: '7 ā', val: '7' },
-            { label: '8 a̍', val: '8' },
-            { label: '-', val: '-' },
-            { label: '--', val: '--' },
-            { label: 'nn', val: 'nn' },
-            { label: 'oo', val: 'oo' },
-            { label: '⌫', val: 'BACKSPACE' }
+        const tones = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+        const toneBtns = tones.map(function (t) {
+            const isDisabled = t === '6';
+            const cls = isDisabled ? 'm-key m-disabled-key' : 'm-key m-active-key';
+            return (
+                '<button type="button" class="' + cls + '" data-key="' + t + '" title="第 ' + t + ' 聲">' +
+                    '<span class="m-tone-num">' + t + '</span>' +
+                    '<span class="m-tone-symbol">' + buildToneSvg(t) + '</span>' +
+                '</button>'
+            );
+        }).join('');
+
+        const helperKeys = [
+            { label: '-（連字號）', val: '-' },
+            { label: '--（輕聲）', val: '--' },
+            { label: 'nn（鼻化）', val: 'nn' },
+            { label: 'oo', val: 'oo' }
         ];
-        const btns = keys.map(function (k) {
-            return '<button type="button" class="m-tone-key" data-key="' + k.val + '">' + k.label + '</button>';
+        const helperBtns = helperKeys.map(function (k) {
+            return '<button type="button" class="m-key m-helper-key" data-key="' + k.val + '">' + k.label + '</button>';
         }).join('');
 
         return (
             '<div class="m-tone-bar" id="m-tone-bar">' +
-                '<span class="m-tone-label">平板台羅快捷鍵：</span>' +
-                btns +
+                '<div class="m-kb-row">' +
+                    '<div class="m-tone-keys-group">' + toneBtns + '</div>' +
+                    '<button type="button" class="m-key m-del-key" data-key="BACKSPACE" title="退格刪除">' +
+                        '<i class="fas fa-backspace"></i>' +
+                    '</button>' +
+                '</div>' +
+                '<div class="m-kb-row m-kb-helpers">' + helperBtns + '</div>' +
             '</div>'
         );
     }
@@ -1104,7 +1152,8 @@ window.MasteryLevels = (function () {
     function bindToneBar(stage) {
         const bar = stage.querySelector('#m-tone-bar');
         if (!bar) return;
-        bar.querySelectorAll('.m-tone-key').forEach(function (btn) {
+        bar.querySelectorAll('.m-key').forEach(function (btn) {
+            if (btn.classList.contains('m-disabled-key')) return;
             // 使用 pointerdown + preventDefault，避免平板點擊快捷鍵時收起鍵盤或失焦
             btn.addEventListener('pointerdown', function (e) {
                 e.preventDefault();
@@ -1117,7 +1166,7 @@ window.MasteryLevels = (function () {
             });
         });
     }
-
+    
     // -----------------------------------------------------
     // 3. Lv.2 / Lv.3 / Lv.4（聽音拼寫）共用渲染與判分
     // -----------------------------------------------------
