@@ -18,7 +18,7 @@
             --secondary: #1e7a7a;
             --secondary-light: #e6f4f4;
             --text-main: #1f2937;
-            --text-ruby: #64748b;
+            --text-ruby: #475569;
             --border-soft: #e7e2d9;
             --shadow: 0 4px 14px rgba(31, 41, 55, 0.07);
         }
@@ -49,16 +49,16 @@
             gap: 22px;
         }
 
-        /* Ruby 排版：羅馬字為主，漢字為輔 */
+        /* Ruby 排版：羅馬字為主，漢字為輔（Ver 1.1 放大漢字比例） */
         ruby {
             ruby-position: over;
             ruby-align: center;
         }
 
         rt {
-            font-size: 0.54em;
+            font-size: 0.68em;
             color: var(--text-ruby);
-            font-weight: 400;
+            font-weight: 500;
             letter-spacing: 0.04em;
         }
 
@@ -75,12 +75,12 @@
             font-size: clamp(1.9rem, 4vw, 2.75rem);
             font-weight: 700;
             color: #9a3412;
-            line-height: 2.1;
+            line-height: 2.3;
             letter-spacing: 0.02em;
         }
 
         h1 rt {
-            font-size: 0.48em;
+            font-size: 0.62em;
             color: #7c2d12;
         }
 
@@ -239,7 +239,7 @@
         .card-caption {
             font-size: 1rem;
             font-weight: 700;
-            line-height: 2;
+            line-height: 2.25;
             color: var(--text-main);
             transition: opacity 0.2s ease;
         }
@@ -254,30 +254,31 @@
             border-left: 6px solid var(--secondary);
             display: flex;
             flex-direction: column;
-            gap: 22px;
+            gap: 24px;
         }
 
         .sentence-block {
             font-size: clamp(1.18rem, 2.2vw, 1.48rem);
-            line-height: 2.9;
+            line-height: 3.15;
             color: var(--text-main);
             word-spacing: 0.14em;
         }
 
         .sentence-row-header {
             display: flex;
+            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            gap: 12px;
-            margin-bottom: 4px;
+            gap: 10px;
+            margin-bottom: 6px;
         }
 
         .sentence-tag {
-            font-size: 0.82rem;
+            font-size: 0.85rem;
             font-weight: 700;
             color: var(--secondary);
             background: var(--secondary-light);
-            padding: 2px 10px;
+            padding: 3px 12px;
             border-radius: 999px;
         }
 
@@ -306,10 +307,10 @@
             background: #fff7ed;
             border: 1px solid #fed7aa;
             border-radius: 12px;
-            padding: 2px 10px 2px 6px;
+            padding: 3px 10px 3px 6px;
             margin: 0 3px;
             vertical-align: middle;
-            line-height: 2.1;
+            line-height: 2.3;
             font-weight: 700;
             color: #9a3412;
         }
@@ -321,21 +322,21 @@
             flex-shrink: 0;
         }
 
-        /* 第二句底線空格 */
+        /* 第二句底線空格（支援點選圖片與自由輸入文字） */
         .blank-slot {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 138px;
-            min-height: 46px;
-            padding: 2px 10px;
+            min-width: 146px;
+            min-height: 50px;
+            padding: 3px 10px;
             margin: 0 4px;
             border-bottom: 3px solid #64748b;
             border-radius: 10px 10px 0 0;
             vertical-align: middle;
-            cursor: pointer;
-            transition: background-color 0.18s ease, border-color 0.18s ease;
-            line-height: 2.1;
+            cursor: text;
+            transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+            line-height: 2.3;
             background-color: #f8fafc;
         }
 
@@ -350,7 +351,8 @@
             box-shadow: inset 0 0 0 1.5px #99d5d5;
         }
 
-        .blank-slot.filled {
+        .blank-slot.filled-item {
+            cursor: pointer;
             background-color: #ecfdf5;
             border-bottom-color: #059669;
             color: #065f46;
@@ -358,37 +360,93 @@
             gap: 6px;
         }
 
-        .blank-slot.filled:hover {
+        .blank-slot.filled-item:hover {
             background-color: #fef2f2;
             border-bottom-color: #dc2626;
         }
 
-        .blank-slot.filled img {
+        .blank-slot.filled-item img {
             width: 34px;
             height: 34px;
             object-fit: contain;
             flex-shrink: 0;
         }
 
-        .blank-placeholder {
+        .blank-slot.has-text {
+            background-color: #eff6ff;
+            border-bottom-color: #2563eb;
+        }
+
+        .blank-slot.has-text.active-slot {
+            box-shadow: inset 0 0 0 1.5px #93c5fd;
+        }
+
+        /* 空格內的文字輸入框 */
+        .slot-input {
+            font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
+            font-size: 0.94em;
+            font-weight: 700;
+            color: #1e3a8a;
+            background: transparent;
+            border: none;
+            outline: none;
+            text-align: center;
+            width: 126px;
+            min-width: 126px;
+            max-width: 320px;
+            padding: 2px 2px;
+            line-height: 1.5;
+        }
+
+        .slot-input::placeholder {
             font-size: 0.72em;
-            color: #94a3b8;
             font-weight: 400;
-            pointer-events: none;
+            color: #94a3b8;
+        }
+
+        .slot-clear-btn {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 0.85em;
+            cursor: pointer;
+            padding: 0 2px 0 4px;
+            line-height: 1;
+        }
+
+        .blank-slot.has-text .slot-clear-btn {
+            display: inline-flex;
+        }
+
+        .slot-clear-btn:hover {
+            color: #dc2626;
         }
 
         .remove-hint {
-            font-size: 0.72em;
+            font-size: 0.78em;
             color: #94a3b8;
             margin-left: 2px;
         }
 
-        .blank-slot.filled:hover .remove-hint {
+        .blank-slot.filled-item:hover .remove-hint {
             color: #dc2626;
         }
 
         .punct {
             margin: 0 2px;
+        }
+
+        /* 用來量測輸入文字寬度的隱藏元素 */
+        .text-measure-span {
+            position: absolute;
+            visibility: hidden;
+            white-space: pre;
+            pointer-events: none;
+            font-family: "tauhu-oo", "Noto Sans TC", sans-serif;
+            font-weight: 700;
         }
 
         /* 下方候選物品點選填入區 */
@@ -414,7 +472,7 @@
 
         .candidate-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
             gap: 12px;
         }
 
@@ -448,8 +506,8 @@
         }
 
         .candidate-card .card-caption {
-            font-size: 0.92rem;
-            line-height: 1.9;
+            font-size: 0.94rem;
+            line-height: 2.15;
         }
 
         .candidate-card.selected {
@@ -540,7 +598,12 @@
             }
 
             .blank-slot {
-                min-width: 112px;
+                min-width: 120px;
+            }
+
+            .slot-input {
+                width: 106px;
+                min-width: 106px;
             }
         }
     </style>
@@ -587,7 +650,7 @@
 
             <div>
                 <div class="sentence-row-header">
-                    <span class="sentence-tag">我閣想欲囥的物件（點選下方圖片填入）</span>
+                    <span class="sentence-tag">我閣想欲囥的物件（點選下方圖片，或直接輸入文字）</span>
                     <button id="clearSlotsBtn" class="btn-clear-slots" type="button">清空空格</button>
                 </div>
                 <div class="sentence-block" id="sentenceTwo"></div>
@@ -598,7 +661,7 @@
         <section class="panel" aria-label="其他可加入的物品">
             <div class="pool-header">
                 <div class="pool-title">點選圖片填入空格（其餘 9 項物件）</div>
-                <div class="pool-hint" id="poolStatus">已選擇 0 / 3 項（點選空格內的物件可移除）</div>
+                <div class="pool-hint" id="poolStatus">已填入 0 / 3 項（可點選下方圖片，或直接點擊空格輸入文字）</div>
             </div>
             <div class="candidate-grid" id="candidateGrid"></div>
         </section>
@@ -618,8 +681,11 @@
         </div>
     </div>
 
+    <!-- 隱藏文字量測器（用於讓手打輸入框自動伸縮） -->
+    <span id="textMeasure" class="text-measure-span" aria-hidden="true"></span>
+
     <!-- 右下角版本號 -->
-    <div class="version-badge">Ver 1.0</div>
+    <div class="version-badge">Ver 1.1</div>
 
     <script>
         // 防災包主圖 (01.png)
@@ -648,10 +714,11 @@
         ];
 
         // 狀態管理
-        let currentBagItems = [];        // 隨機抽出的 4 項
-        let remainingItems = [];         // 其餘 9 項候選
-        let selectedSlots = [null, null, null]; // 第二句的 3 個空格
-        let activeSlotIndex = 0;         // 目前指向要填入的空格
+        // selectedSlots 每格格式為：null | { type: "item", item } | { type: "text", value }
+        let currentBagItems = [];
+        let remainingItems = [];
+        let selectedSlots = [null, null, null];
+        let activeSlotIndex = 0;
 
         // DOM 元素
         const bagCardEl = document.getElementById("bagCard");
@@ -663,8 +730,9 @@
         const newBagBtn = document.getElementById("newBagBtn");
         const clearSlotsBtn = document.getElementById("clearSlotsBtn");
         const toggleTextCheckbox = document.getElementById("toggleTextCheckbox");
+        const textMeasureEl = document.getElementById("textMeasure");
 
-        // 建立 Ruby HTML 工具函式（羅馬字為主，漢字為輔）
+        // 建立 Ruby HTML（羅馬字為主，漢字為輔）
         function makeRuby(tl, hz) {
             return `<ruby>${tl}<rt>${hz}</rt></ruby>`;
         }
@@ -679,17 +747,52 @@
             return copy;
         }
 
-        // 尋找下一個空格索引
+        // 判斷某個空格是否為空
+        function isSlotEmpty(slot) {
+            if (!slot) return true;
+            if (slot.type === "text" && slot.value.trim() === "") return true;
+            return false;
+        }
+
+        // 尋找下一個空位索引
         function updateNextActiveSlot() {
-            const firstEmpty = selectedSlots.findIndex(item => item === null);
+            const firstEmpty = selectedSlots.findIndex(slot => isSlotEmpty(slot));
             activeSlotIndex = firstEmpty === -1 ? -1 : firstEmpty;
+        }
+
+        // 依輸入文字自動調整輸入框寬度
+        function adjustInputWidth(inputEl) {
+            const computed = window.getComputedStyle(inputEl);
+            textMeasureEl.style.fontSize = computed.fontSize;
+            textMeasureEl.textContent = inputEl.value || inputEl.placeholder;
+            const measured = textMeasureEl.getBoundingClientRect().width;
+            const minWidth = window.innerWidth <= 480 ? 106 : 126;
+            const targetWidth = Math.min(320, Math.max(minWidth, Math.ceil(measured + 20)));
+            inputEl.style.width = `${targetWidth}px`;
+        }
+
+        // 更新空格的焦點高亮狀態（不重建 DOM，避免中斷打字）
+        function syncActiveSlotHighlight() {
+            sentenceTwoEl.querySelectorAll(".blank-slot").forEach(el => {
+                const idx = Number(el.dataset.slot);
+                el.classList.toggle("active-slot", idx === activeSlotIndex);
+            });
+        }
+
+        // 更新下方提示列（顯示已填入數量）
+        function updatePoolStatus() {
+            const filledCount = selectedSlots.filter(slot => !isSlotEmpty(slot)).length;
+            if (filledCount === 3) {
+                poolStatusEl.textContent = "已填滿 3 / 3 項（點選空格內的物件或 × 可修改）";
+            } else {
+                poolStatusEl.textContent = `已填入 ${filledCount} / 3 項（可點選下方圖片，或直接點擊空格輸入文字）`;
+            }
         }
 
         // 產生新的防災包組合
         function generateNewBag() {
             const shuffled = shuffleArray(ALL_ITEMS);
             currentBagItems = shuffled.slice(0, 4);
-            // 其餘 9 項依原始編號排序，方便學生尋找
             remainingItems = shuffled
                 .slice(4)
                 .sort((a, b) => Number(a.id) - Number(b.id));
@@ -739,21 +842,34 @@
         }
 
         // 繪製第二句：Guá koh siūnn beh khǹg [空格], [空格] kah [空格]。
-        function renderSentenceTwo() {
-            const slotHtml = selectedSlots.map((item, idx) => {
-                if (item) {
+        function renderSentenceTwo(focusSlotIndex = -1) {
+            const slotHtml = selectedSlots.map((slot, idx) => {
+                const activeClass = idx === activeSlotIndex ? "active-slot" : "";
+
+                // 狀況 A：由下方點選圖片填入
+                if (slot && slot.type === "item") {
                     return `
-                        <span class="blank-slot filled" data-slot="${idx}" title="點一下可移除">
-                            <img src="${item.img}" alt="${item.hz}">
-                            ${makeRuby(item.tl, item.hz)}
+                        <span class="blank-slot filled-item" data-slot="${idx}" title="點一下可移除，改選圖或打字">
+                            <img src="${slot.item.img}" alt="${slot.item.hz}">
+                            ${makeRuby(slot.item.tl, slot.item.hz)}
                             <span class="remove-hint">×</span>
                         </span>
                     `;
                 }
-                const activeClass = idx === activeSlotIndex ? "active-slot" : "";
+
+                // 狀況 B：空白或由學生自行輸入文字
+                const hasTextClass = slot && slot.type === "text" && slot.value.length > 0 ? "has-text" : "";
                 return `
-                    <span class="blank-slot ${activeClass}" data-slot="${idx}" title="點選下方圖片填入此格">
-                        <span class="blank-placeholder">（點選圖片）</span>
+                    <span class="blank-slot ${activeClass} ${hasTextClass}" data-slot="${idx}">
+                        <input
+                            type="text"
+                            class="slot-input"
+                            data-slot="${idx}"
+                            placeholder="點圖或輸入"
+                            aria-label="第 ${idx + 1} 個自選物品"
+                            autocomplete="off"
+                        >
+                        <button type="button" class="slot-clear-btn" data-clear-slot="${idx}" title="清除文字" aria-label="清除第 ${idx + 1} 格文字">×</button>
                     </span>
                 `;
             });
@@ -770,29 +886,95 @@
                 ${slotHtml[2]}<span class="punct">。</span>
             `;
 
-            // 綁定空格點擊事件（已填則移除，空白則設為目前待填格）
-            sentenceTwoEl.querySelectorAll(".blank-slot").forEach(slotEl => {
+            // 綁定「已選圖片」空格點擊移除事件
+            sentenceTwoEl.querySelectorAll(".blank-slot.filled-item").forEach(slotEl => {
                 slotEl.addEventListener("click", () => {
                     const idx = Number(slotEl.dataset.slot);
-                    if (selectedSlots[idx] !== null) {
-                        selectedSlots[idx] = null;
-                        activeSlotIndex = idx;
-                    } else {
-                        activeSlotIndex = idx;
-                    }
-                    renderSentenceTwo();
+                    selectedSlots[idx] = null;
+                    activeSlotIndex = idx;
+                    renderSentenceTwo(idx);
                     renderCandidates();
                 });
             });
+
+            // 綁定「文字輸入」空格事件
+            sentenceTwoEl.querySelectorAll(".slot-input").forEach(inputEl => {
+                const idx = Number(inputEl.dataset.slot);
+                const slot = selectedSlots[idx];
+
+                // 以 DOM property 設定文字，安全處理任何特殊符號
+                if (slot && slot.type === "text") {
+                    inputEl.value = slot.value;
+                }
+                adjustInputWidth(inputEl);
+
+                inputEl.addEventListener("focus", () => {
+                    activeSlotIndex = idx;
+                    syncActiveSlotHighlight();
+                });
+
+                inputEl.addEventListener("input", () => {
+                    const val = inputEl.value;
+                    selectedSlots[idx] = val.length > 0 ? { type: "text", value: val } : null;
+                    inputEl.parentElement.classList.toggle("has-text", val.length > 0);
+                    adjustInputWidth(inputEl);
+                    updatePoolStatus();
+                });
+
+                // 按 Enter 跳至下一個可輸入的空格
+                inputEl.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter" && !e.isComposing) {
+                        e.preventDefault();
+                        const nextEmptyIdx = selectedSlots.findIndex((s, i) => i > idx && isSlotEmpty(s));
+                        if (nextEmptyIdx !== -1) {
+                            const nextInput = sentenceTwoEl.querySelector(`.slot-input[data-slot="${nextEmptyIdx}"]`);
+                            if (nextInput) nextInput.focus();
+                        } else {
+                            inputEl.blur();
+                        }
+                    }
+                });
+            });
+
+            // 點選空白區域也能直接聚焦到輸入框
+            sentenceTwoEl.querySelectorAll(".blank-slot:not(.filled-item)").forEach(slotEl => {
+                slotEl.addEventListener("click", (e) => {
+                    if (e.target.classList.contains("slot-clear-btn")) return;
+                    const inputEl = slotEl.querySelector(".slot-input");
+                    if (inputEl) inputEl.focus();
+                });
+            });
+
+            // 綁定單格文字清除鈕 (×)
+            sentenceTwoEl.querySelectorAll(".slot-clear-btn").forEach(btnEl => {
+                btnEl.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    const idx = Number(btnEl.dataset.clearSlot);
+                    selectedSlots[idx] = null;
+                    activeSlotIndex = idx;
+                    renderSentenceTwo(idx);
+                    updatePoolStatus();
+                });
+            });
+
+            updatePoolStatus();
+
+            // 若指定要自動聚焦某格輸入框
+            if (focusSlotIndex !== -1) {
+                const targetInput = sentenceTwoEl.querySelector(`.slot-input[data-slot="${focusSlotIndex}"]`);
+                if (targetInput) targetInput.focus();
+            }
         }
 
         // 繪製下方 9 項候選圖卡
         function renderCandidates() {
             const selectedIds = new Set(
-                selectedSlots.filter(Boolean).map(item => item.id)
+                selectedSlots
+                    .filter(slot => slot && slot.type === "item")
+                    .map(slot => slot.item.id)
             );
 
-            poolStatusEl.textContent = `已選擇 ${selectedIds.size} / 3 項（點選空格內的物件可移除）`;
+            updatePoolStatus();
 
             candidateGridEl.innerHTML = remainingItems.map(item => {
                 const isSelected = selectedIds.has(item.id);
@@ -807,7 +989,9 @@
             candidateGridEl.querySelectorAll(".candidate-card").forEach(cardEl => {
                 cardEl.addEventListener("click", () => {
                     const id = cardEl.dataset.id;
-                    const existingIndex = selectedSlots.findIndex(slot => slot && slot.id === id);
+                    const existingIndex = selectedSlots.findIndex(
+                        slot => slot && slot.type === "item" && slot.item.id === id
+                    );
 
                     // 如果已經在空格內，再次點擊就取消選取
                     if (existingIndex !== -1) {
@@ -818,19 +1002,19 @@
                         return;
                     }
 
-                    // 找目標空格填入
+                    // 找目標空格填入（優先填入目前游標所在的空格，不覆蓋已手打文字的格子）
                     let targetIndex = activeSlotIndex;
-                    if (targetIndex === -1 || selectedSlots[targetIndex] !== null) {
-                        targetIndex = selectedSlots.findIndex(slot => slot === null);
+                    if (targetIndex === -1 || !isSlotEmpty(selectedSlots[targetIndex])) {
+                        targetIndex = selectedSlots.findIndex(slot => isSlotEmpty(slot));
                     }
 
-                    // 若三格都已填滿，不重複覆蓋，提示使用者先移除再換
+                    // 若三格都已填滿，不主動覆蓋
                     if (targetIndex === -1) {
                         return;
                     }
 
                     const chosenItem = remainingItems.find(item => item.id === id);
-                    selectedSlots[targetIndex] = chosenItem;
+                    selectedSlots[targetIndex] = { type: "item", item: chosenItem };
                     updateNextActiveSlot();
 
                     renderSentenceTwo();
@@ -858,6 +1042,11 @@
 
         toggleTextCheckbox.addEventListener("change", () => {
             document.body.classList.toggle("hide-card-text", !toggleTextCheckbox.checked);
+        });
+
+        // 視窗縮放時重新校正手打輸入框寬度
+        window.addEventListener("resize", () => {
+            sentenceTwoEl.querySelectorAll(".slot-input").forEach(adjustInputWidth);
         });
 
         // 頁面載入即自動抽出一組防災包
