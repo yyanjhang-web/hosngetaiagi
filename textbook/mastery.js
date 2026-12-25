@@ -752,8 +752,19 @@ window.MasteryApp = (function () {
     }
 
     // -----------------------------------------------------
-    // 6. Lv.1 詞塊重組（點擊排序＋連錯 2 次自動洗牌護盾）
+    // 6. Lv.1 詞塊重組（純羅馬字出題、答對鎖定並顯示漢字）
     // -----------------------------------------------------
+    function buildTailoOnlyHtml(token, isAlt) {
+        const classes = ['m-word-stack', 'm-tl-only'];
+        if (token.vocab) classes.push('is-vocab');
+        if (isAlt) classes.push('is-alt');
+        return (
+            '<span class="' + classes.join(' ') + '">' +
+                '<span class="m-tl">' + escapeHtml(token.tl) + '</span>' +
+            '</span>'
+        );
+    }
+
     function initLv1Sentence(sent) {
         state.lv1WrongStreak = 0;
         const wordItems = [];
@@ -764,7 +775,12 @@ window.MasteryApp = (function () {
         });
         state.lv1Bank = window.MasteryCore.shuffleCards(wordItems);
         state.lv1Slots = wordItems.map(function (item) {
-            return { targetIdx: item.origIdx, placedBankIdx: null };
+            return {
+                targetIdx: item.origIdx,
+                placedBankIdx: null,
+                isCorrect: false,
+                isWrong: false
+            };
         });
     }
 
@@ -776,7 +792,7 @@ window.MasteryApp = (function () {
         stage.innerHTML =
             buildStatusBarHtml(sent) +
             '<div class="m-instruction">' +
-                '<span><i class="fas fa-hand-pointer"></i> ' + LEVEL_META[1].desc + '</span>' +
+                '<span><i class="fas fa-hand-pointer"></i> 只看羅馬字！依序點擊下方詞卡排回正確順序（送出後答對的詞塊會顯示漢字，點紅格可退回）。</span>' +
             '</div>' +
             '<div class="m-answer-zone" id="m-lv1-zone"></div>' +
             '<div class="m-word-bank" id="m-lv1-bank"></div>' +
@@ -818,12 +834,20 @@ window.MasteryApp = (function () {
 
             if (slotObj.placedBankIdx !== null) {
                 const bankItem = state.lv1Bank[slotObj.placedBankIdx];
-                slotEl.classList.add('is-filled');
-                slotEl.innerHTML = buildWordStackHtml(bankItem.token, mySlotIdx % 2 === 1);
-                if (!state.sentencePassed) {
+                if (slotObj.isCorrect || state.sentencePassed) {
+                    // 答對的詞塊：鎖定並顯示漢字＋羅馬字（依該位置標準詞塊呈現，避免同音異字錯位）
+                    const targetToken = sent.tokens[slotObj.targetIdx];
+                    slotEl.classList.add('is-filled', 'is-correct');
+                    slotEl.innerHTML = buildWordStackHtml(targetToken, mySlotIdx % 2 === 1);
+                } else {
+                    // 尚未檢查或答錯的詞塊：僅顯示羅馬字，點擊可退回下方詞卡區
+                    slotEl.classList.add('is-filled');
+                    if (slotObj.isWrong) slotEl.classList.add('is-wrong');
+                    slotEl.innerHTML = buildTailoOnlyHtml(bankItem.token, mySlotIdx % 2 === 1);
                     slotEl.addEventListener('click', function () {
                         bankItem.used = false;
                         slotObj.placedBankIdx = null;
+                        slotObj.isWrong = false;
                         feedback.className = 'm-feedback';
                         feedback.textContent = '';
                         drawLv1Board(stage, sent);
@@ -836,15 +860,16 @@ window.MasteryApp = (function () {
             zone.appendChild(slotEl);
         });
 
-        // 渲染下方詞塊庫
+        // 渲染下方詞塊庫（全面只顯示羅馬字）
         bank.innerHTML = '';
         state.lv1Bank.forEach(function (item, bIdx) {
             const chip = document.createElement('button');
             chip.type = 'button';
-            chip.className = 'm-chip' + (item.token.vocab ? ' is-vocab' : '') + (item.used ? ' used' : '');
-            chip.innerHTML =
-                '<span class="m-tl">' + escapeHtml(item.token.tl) + '</span>' +
-                '<span class="m-han">' + escapeHtml(item.token.han) + '</span>';
+            chip.className =
+                'm-chip m-chip-tl-only' +
+                (item.token.vocab ? ' is-vocab' : '') +
+                (item.used ? ' used' : '');
+            chip.innerHTML = '<span class="m-tl">' + escapeHtml(item.token.tl) + '</span>';
 
             if (!item.used && !state.sentencePassed) {
                 chip.addEventListener('click', function () {
@@ -854,6 +879,7 @@ window.MasteryApp = (function () {
                     if (emptyIdx === -1) return;
                     item.used = true;
                     state.lv1Slots[emptyIdx].placedBankIdx = bIdx;
+                    state.lv1Slots[emptyIdx].isWrong = false;
                     feedback.className = 'm-feedback';
                     feedback.textContent = '';
                     drawLv1Board(stage, sent);
@@ -877,10 +903,15 @@ window.MasteryApp = (function () {
         const resetBtn = document.createElement('button');
         resetBtn.type = 'button';
         resetBtn.className = 'm-btn m-btn-secondary';
-        resetBtn.innerHTML = '<i class="fas fa-undo"></i> 全部重排';
+        resetBtn.innerHTML = '<i class="fas fa-undo"></i> 重排未答對';
         resetBtn.addEventListener('click', function () {
-            state.lv1Bank.forEach(function (b) { b.used = false; });
-            state.lv1Slots.forEach(function (s) { s.placedBankIdx = null; });
+            state.lv1Slots.forEach(function (s) {
+                if (!s.isCorrect && s.placedBankIdx !== null) {
+                    state.lv1Bank[s.placedBankIdx].used = false;
+                    s.placedBankIdx = null;
+                    s.isWrong = false;
+                }
+            });
             feedback.className = 'm-feedback';
             feedback.textContent = '';
             drawLv1Board(stage, sent);
@@ -891,14 +922,14 @@ window.MasteryApp = (function () {
         checkBtn.className = 'm-btn m-btn-primary';
         checkBtn.innerHTML = '<i class="fas fa-check"></i> 檢查順序';
         checkBtn.addEventListener('click', function () {
-            checkLv1Answer(stage, sent);
+            checkLv1Answer(stage, sent, checkBtn);
         });
 
         actions.appendChild(resetBtn);
         actions.appendChild(checkBtn);
     }
 
-    function checkLv1Answer(stage, sent) {
+    function checkLv1Answer(stage, sent, checkBtn) {
         const feedback = stage.querySelector('#m-feedback');
         const hasEmpty = state.lv1Slots.some(function (s) { return s.placedBankIdx === null; });
         if (hasEmpty) {
@@ -908,29 +939,36 @@ window.MasteryApp = (function () {
         }
 
         let wrongCount = 0;
-        const slotEls = stage.querySelectorAll('.m-slot');
 
-        state.lv1Slots.forEach(function (slotObj, idx) {
+        state.lv1Slots.forEach(function (slotObj) {
+            if (slotObj.isCorrect) return;
             const targetToken = sent.tokens[slotObj.targetIdx];
             const placedToken = state.lv1Bank[slotObj.placedBankIdx].token;
-            // 允許句中出現相同詞彙（例如兩個「一塊」）互換仍判對
-            const isMatch = placedToken.han === targetToken.han && placedToken.tl === targetToken.tl;
-            if (!isMatch) {
+
+            // 只顯示羅馬字時，只要羅馬字完全相符即判對（避免同音異字卡誤判）
+            const isMatch = placedToken.tl === targetToken.tl;
+            if (isMatch) {
+                slotObj.isCorrect = true;
+                slotObj.isWrong = false;
+            } else {
+                slotObj.isWrong = true;
                 wrongCount++;
                 recordWeakWord(targetToken);
-                if (slotEls[idx]) slotEls[idx].classList.add('is-wrong');
             }
         });
 
         if (wrongCount === 0) {
             state.sentencePassed = true;
             feedback.className = 'm-feedback ok';
-            feedback.textContent = '太棒了！順序完全正確！';
+            feedback.textContent = '太棒了！順序完全正確，漢字已全部揭曉！';
             drawLv1Board(stage, sent);
         } else {
             state.totalMistakes++;
             state.lv1WrongStreak++;
+            drawLv1Board(stage, sent);
+
             if (state.lv1WrongStreak >= 2) {
+                if (checkBtn) checkBtn.disabled = true;
                 feedback.className = 'm-feedback err';
                 feedback.textContent = '連續錯 2 次囉！卡片已重新洗牌，再仔細看一次語序！';
                 setTimeout(function () {
@@ -939,11 +977,10 @@ window.MasteryApp = (function () {
                 }, 900);
             } else {
                 feedback.className = 'm-feedback err';
-                feedback.textContent = '有 ' + wrongCount + ' 個詞塊位置不對喔！點選紅色格子即可退回調整。';
+                feedback.textContent = '答對的詞塊已顯示漢字並鎖定！還有 ' + wrongCount + ' 個紅框位置不對，點選即可退回調整。';
             }
         }
     }
-
     // -----------------------------------------------------
     // 7. 匯出介面給下段 Lv.2~Lv.4 模組使用
     // -----------------------------------------------------
