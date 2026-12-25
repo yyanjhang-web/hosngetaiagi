@@ -1023,3 +1023,35 @@
         min-width: 82px;
     }
 }
+/* =========================================================
+   Lv.1 純羅馬字詞塊與答對鎖定樣式
+   ========================================================= */
+.m-word-stack.m-tl-only {
+    padding: 6px 8px;
+}
+
+.m-word-stack.m-tl-only .m-tl {
+    font-size: 19px;
+    font-weight: bold;
+    margin-bottom: 0;
+}
+
+.m-chip.m-chip-tl-only {
+    padding: 10px 14px;
+    min-height: 44px;
+    justify-content: center;
+}
+
+.m-chip.m-chip-tl-only .m-tl {
+    font-size: 19px;
+    font-weight: bold;
+    margin-bottom: 0;
+}
+
+.m-slot.is-correct {
+    border: 2px solid #10b981;
+    border-radius: 10px;
+    background-color: #ecfdf5;
+    box-shadow: 0 2px 5px rgba(16, 185, 129, 0.18);
+    cursor: default;
+}
