@@ -1146,7 +1146,6 @@ window.MasteryApp = (function () {
    包含：Lv.2 生詞蒸發、Lv.3 單軌消融、Lv.4 全盲重現（拼寫／蓋牌）、
         平板台羅快捷鍵盤、長按偷看 1.5 秒、通關結算與自動啟動
    ========================================================= */
-
 window.MasteryLevels = (function () {
     'use strict';
 
@@ -1181,7 +1180,6 @@ window.MasteryLevels = (function () {
                 vocabIndices.forEach(function (i) { blankSet.add(i); });
                 return blankSet;
             }
-            // 若該句無標記重點詞語，自動挑出約 30% 較長詞彙作為保底題目
             const fallbackCount = Math.max(1, Math.min(4, Math.round(trainableIndices.length * 0.35)));
             const sorted = trainableIndices.slice().sort(function (a, b) {
                 return tokens[b].tl.length - tokens[a].tl.length;
@@ -1190,7 +1188,7 @@ window.MasteryLevels = (function () {
             return blankSet;
         }
 
-        // Lv.3 單軌消融：隱藏約 60% 台羅（重點詞優先，其餘依詞長均勻補齊）
+        // Lv.3 單軌消融：隱藏約 60% 台羅（重點詞優先，其餘依詞長補齊）
         const targetCount = Math.max(
             Math.min(2, trainableIndices.length),
             Math.round(trainableIndices.length * 0.6)
@@ -1210,7 +1208,7 @@ window.MasteryLevels = (function () {
     }
 
     // -----------------------------------------------------
-    // 2. 輸入框即時數字轉調號 + 平板快捷鍵工具列
+    // 2. 輸入框即時數字轉調號 + 1~9 聲 SVG 平板快捷鍵工具列
     // -----------------------------------------------------
     function applyConversionWithCursor(inputEl) {
         const val = inputEl.value;
@@ -1249,7 +1247,8 @@ window.MasteryLevels = (function () {
 
         el.classList.remove('is-wrong', 'is-almost');
     }
-function buildToneSvg(tone) {
+
+    function buildToneSvg(tone) {
         // 4 聲與 8 聲（入聲 ptkh 四格）
         if (tone === '4' || tone === '8') {
             const mark8 = tone === '8'
@@ -1327,7 +1326,6 @@ function buildToneSvg(tone) {
         if (!bar) return;
         bar.querySelectorAll('.m-key').forEach(function (btn) {
             if (btn.classList.contains('m-disabled-key')) return;
-            // 使用 pointerdown + preventDefault，避免平板點擊快捷鍵時收起鍵盤或失焦
             btn.addEventListener('pointerdown', function (e) {
                 e.preventDefault();
                 const key = btn.getAttribute('data-key');
@@ -1339,9 +1337,9 @@ function buildToneSvg(tone) {
             });
         });
     }
-    
+
     // -----------------------------------------------------
-    // 3. Lv.2 / Lv.3 / Lv.4（聽音拼寫）共用渲染與判分
+    // 3. Lv.2 / Lv.3 / Lv.4（聽音拼寫）共用渲染與評分
     // -----------------------------------------------------
     function buildLv4ModeSwitchHtml(activeMode) {
         return (
@@ -1369,6 +1367,7 @@ function buildToneSvg(tone) {
     }
 
     function renderBlankLevel(api, stage, sent, level) {
+        const sentIdx = api.state.queue[api.state.queuePos];
         const blankSet = pickBlankIndices(sent.tokens, level);
         const modeSwitchHtml = level === 4 ? buildLv4ModeSwitchHtml('typing') : '';
 
@@ -1402,7 +1401,6 @@ function buildToneSvg(tone) {
             const isAlt = wordVisualIdx % 2 === 1;
             wordVisualIdx++;
 
-            // 非挖空詞塊：直接顯示完整雙軌
             if (!blankSet.has(idx)) {
                 const holder = document.createElement('span');
                 holder.innerHTML = api.buildWordStackHtml(tk, isAlt);
@@ -1410,7 +1408,6 @@ function buildToneSvg(tone) {
                 return;
             }
 
-            // 挖空詞塊
             const wrap = document.createElement('div');
             wrap.className = 'm-blank-wrap';
 
@@ -1462,16 +1459,16 @@ function buildToneSvg(tone) {
                     if (nextPending) {
                         nextPending.input.focus();
                     } else {
-                        checkBlankAnswers(api, stage, blankEntries);
+                        checkBlankAnswers(api, stage, blankEntries, sentIdx);
                     }
                 }
             });
 
-            // 長按偷看按鈕 (1.5 秒自動收回)
+            // 長按偷看按鈕（1.5 秒自動收回，並計入查看提示扣分）
             const peekBtn = document.createElement('button');
             peekBtn.type = 'button';
             peekBtn.className = 'm-peek-btn';
-            peekBtn.title = '長按偷看答案 1.5 秒';
+            peekBtn.title = '長按偷看答案 1.5 秒（-15 分）';
             peekBtn.innerHTML = '<i class="fas fa-eye"></i>';
 
             let peekTimer = null;
@@ -1500,12 +1497,12 @@ function buildToneSvg(tone) {
                 popupEl.textContent = level === 4 ? (tk.han + '｜' + tk.tl) : tk.tl;
                 wrap.appendChild(popupEl);
 
-                // 記錄偷看狀態（本句必須無偷看再練一次）
                 if (!input.dataset.peeked) {
                     input.dataset.peeked = 'true';
                     input.classList.add('is-peeked');
                     api.state.totalPeeks++;
                     api.recordWeakWord(tk);
+                    api.recordSentencePenalty(sentIdx, 'peek');
                 }
                 api.state.peekedThisSentence = true;
 
@@ -1527,15 +1524,14 @@ function buildToneSvg(tone) {
 
         bindToneBar(stage);
 
-        // 預設聚焦第一格（方便平板點選快捷鍵）
         if (blankEntries.length > 0) {
             lastFocusedInput = blankEntries[0].input;
         }
 
-        renderBlankActions(api, stage, blankEntries);
+        renderBlankActions(api, stage, blankEntries, sentIdx);
     }
 
-    function renderBlankActions(api, stage, blankEntries) {
+    function renderBlankActions(api, stage, blankEntries, sentIdx) {
         const actions = stage.querySelector('#m-actions');
         actions.innerHTML = '';
 
@@ -1554,12 +1550,12 @@ function buildToneSvg(tone) {
         checkBtn.className = 'm-btn m-btn-primary';
         checkBtn.innerHTML = '<i class="fas fa-check"></i> 檢查答案';
         checkBtn.addEventListener('click', function () {
-            checkBlankAnswers(api, stage, blankEntries);
+            checkBlankAnswers(api, stage, blankEntries, sentIdx);
         });
         actions.appendChild(checkBtn);
     }
 
-    function checkBlankAnswers(api, stage, blankEntries) {
+    function checkBlankAnswers(api, stage, blankEntries, sentIdx) {
         const feedback = stage.querySelector('#m-feedback');
         let almostCount = 0;
         let wrongCount = 0;
@@ -1567,7 +1563,6 @@ function buildToneSvg(tone) {
 
         blankEntries.forEach(function (entry) {
             const input = entry.input;
-            // 送出前再做一次數字轉調號
             applyConversionWithCursor(input);
 
             const verdict = window.MasteryCore.compareTailo(input.value, entry.token.tl);
@@ -1575,7 +1570,7 @@ function buildToneSvg(tone) {
 
             if (verdict === 'correct') {
                 input.classList.add('is-correct');
-                input.value = entry.token.tl; // 統一顯示標準連字號格式
+                input.value = entry.token.tl;
                 input.disabled = true;
                 if (api.state.currentLevel === 4) {
                     entry.clue.className = 'm-blank-clue' + (entry.token.vocab ? '' : ' no-bg');
@@ -1596,23 +1591,33 @@ function buildToneSvg(tone) {
 
         if (wrongCount === 0 && almostCount === 0) {
             api.state.sentencePassed = true;
+            const scoreRes = api.finalizeSentenceScore(sentIdx);
+
             if (api.state.peekedThisSentence) {
                 api.requeueCurrentSentence();
                 feedback.className = 'm-feedback warn';
-                feedback.textContent = '答對了！但剛才有偷看，這句已排到本關最後，等一下不偷看再過一次！';
+                feedback.innerHTML =
+                    '<div>答對了！但剛才有查看提示，這句已排到本關最後，等一下不偷看再過一次！</div>' +
+                    api.buildSentenceScoreHtml(scoreRes);
             } else {
                 feedback.className = 'm-feedback ok';
-                feedback.textContent = '全對！完全靠自己拼出來了！';
+                feedback.innerHTML =
+                    '<div>全對！完全靠自己拼出來了！</div>' +
+                    api.buildSentenceScoreHtml(scoreRes);
             }
-            renderBlankActions(api, stage, blankEntries);
+
+            api.updateLiveScoreDisplay(stage, true);
+            renderBlankActions(api, stage, blankEntries, sentIdx);
             return;
         }
 
         api.state.totalMistakes++;
         if (wrongCount === 0 && almostCount > 0) {
+            api.recordSentencePenalty(sentIdx, 'tone');
             feedback.className = 'm-feedback warn';
-            feedback.textContent = '差一點點！黃框字詞的拼字完全正確，請再檢查一下聲調喔！';
+            feedback.textContent = '差一點點！黃框字詞的拼字完全正確，請再檢查一下聲調喔！（聲調修正 -5 分）';
         } else {
+            api.recordSentencePenalty(sentIdx, 'retry');
             feedback.className = 'm-feedback err';
             feedback.textContent =
                 '還有 ' + (wrongCount + almostCount) + ' 格需要修正（紅框：拼字有誤，黃框：聲調有誤），卡關可長按眼睛偷看。';
@@ -1625,9 +1630,10 @@ function buildToneSvg(tone) {
     }
 
     // -----------------------------------------------------
-    // 4. Lv.4 蓋牌自檢模式（無錄音：聽原音默唸 -> 翻牌核對）
+    // 4. Lv.4 蓋牌自檢模式（提交自評後顯示單句與累加總分）
     // -----------------------------------------------------
     function renderLv4Flip(api, stage, sent) {
+        const sentIdx = api.state.queue[api.state.queuePos];
         const wordCount = sent.tokens.filter(function (t) { return t.type === 'word'; }).length;
 
         stage.innerHTML =
@@ -1647,6 +1653,7 @@ function buildToneSvg(tone) {
         bindLv4Switch(api, stage);
 
         const revealArea = stage.querySelector('#m-flip-reveal-area');
+        const feedback = stage.querySelector('#m-feedback');
         const actions = stage.querySelector('#m-actions');
 
         const flipBtn = document.createElement('button');
@@ -1674,6 +1681,8 @@ function buildToneSvg(tone) {
             retryBtn.className = 'm-btn m-btn-warn';
             retryBtn.innerHTML = '<i class="fas fa-redo"></i> 還卡卡的，稍後再練';
             retryBtn.addEventListener('click', function () {
+                api.state.totalMistakes++;
+                api.recordSentencePenalty(sentIdx, 'retry');
                 sent.tokens.forEach(function (tk) {
                     if (tk.type === 'word' && tk.vocab) api.recordWeakWord(tk);
                 });
@@ -1685,7 +1694,22 @@ function buildToneSvg(tone) {
             passBtn.type = 'button';
             passBtn.className = 'm-btn m-btn-success';
             passBtn.innerHTML = '<i class="fas fa-check-circle"></i> 順暢唸出來了！';
-            passBtn.addEventListener('click', api.goNextSentence);
+            passBtn.addEventListener('click', function () {
+                const scoreRes = api.finalizeSentenceScore(sentIdx);
+                feedback.className = 'm-feedback ok';
+                feedback.innerHTML =
+                    '<div>太棒了！這一句已經內化成功！</div>' +
+                    api.buildSentenceScoreHtml(scoreRes);
+                api.updateLiveScoreDisplay(stage, true);
+
+                actions.innerHTML = '';
+                const nextBtn = document.createElement('button');
+                nextBtn.type = 'button';
+                nextBtn.className = 'm-btn m-btn-success';
+                nextBtn.innerHTML = '下一句 <i class="fas fa-arrow-right"></i>';
+                nextBtn.addEventListener('click', api.goNextSentence);
+                actions.appendChild(nextBtn);
+            });
 
             actions.appendChild(retryBtn);
             actions.appendChild(passBtn);
@@ -1695,13 +1719,14 @@ function buildToneSvg(tone) {
     }
 
     // -----------------------------------------------------
-    // 5. 關卡通關結算畫面（含本課弱點詞彙統計）
+    // 5. 關卡通關結算畫面（總課文評分＋等第＋弱點詞彙）
     // -----------------------------------------------------
     function renderComplete(api, stage) {
         const lv = api.state.currentLevel;
         const sentCount = api.state.lessonData.sentences.length;
+        const finalScore = api.getTotalLessonScore();
+        const grade = api.getGradeInfo(finalScore);
 
-        // 整理最常卡關／偷看的詞彙前 8 名
         const weakEntries = Object.keys(api.state.weakWords)
             .map(function (key) {
                 const parts = key.split('|');
@@ -1730,18 +1755,25 @@ function buildToneSvg(tone) {
             '<div class="m-complete-box">' +
                 '<div class="m-complete-icon"><i class="fas fa-trophy"></i></div>' +
                 '<div class="m-complete-title">' + api.LEVEL_META[lv].name + ' 通關完成！</div>' +
+                '<div class="m-final-score-banner">' +
+                    '<div class="m-final-grade ' + grade.cls + '">' + grade.letter + '</div>' +
+                    '<div class="m-final-score-text">' +
+                        '<div class="m-final-score-label">本關總課文評分（' + grade.label + '）</div>' +
+                        '<div class="m-final-score-val">' + finalScore + ' <span>/ 100 分</span></div>' +
+                    '</div>' +
+                '</div>' +
                 '<div class="m-stats-grid">' +
                     '<div class="m-stat-card">' +
                         '<div class="m-stat-num">' + sentCount + '</div>' +
-                        '<div class="m-stat-label">完成句數</div>' +
+                        '<div class="m-stat-label">本關總句數</div>' +
                     '</div>' +
                     '<div class="m-stat-card">' +
                         '<div class="m-stat-num">' + api.state.totalMistakes + '</div>' +
-                        '<div class="m-stat-label">本關修正次數</div>' +
+                        '<div class="m-stat-label">重試／修正次數</div>' +
                     '</div>' +
                     '<div class="m-stat-card">' +
                         '<div class="m-stat-num">' + api.state.totalPeeks + '</div>' +
-                        '<div class="m-stat-label">長按偷看次數</div>' +
+                        '<div class="m-stat-label">查看提示次數</div>' +
                     '</div>' +
                 '</div>' +
                 weakHtml +
@@ -1780,3 +1812,4 @@ if (document.readyState === 'loading') {
 } else {
     window.MasteryApp.init();
 }
+
