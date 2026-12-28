@@ -448,35 +448,46 @@ window.MasteryApp = (function () {
     'use strict';
 
     const LEVEL_META = {
-        1: { name: 'Lv.1 詞塊重組', desc: '依序點擊下方詞卡，把句子排回正確順序（點上方格子可退回）。' },
+        1: { name: 'Lv.1 詞塊重組', desc: '只看羅馬字！依序點擊下方詞卡排回正確順序（送出後答對的詞塊會顯示漢字，點紅格可退回）。' },
         2: { name: 'Lv.2 生詞蒸發', desc: '看漢字拼出消失的生詞台羅（打數字如 tai5 會自動轉調號，長按眼睛可偷看）。' },
         3: { name: 'Lv.3 單軌消融', desc: '超過一半的台羅已消失！依漢字與首字母提示補齊台羅。' },
         4: { name: 'Lv.4 全盲重現', desc: '脫離文字提示！可切換「聽音拼寫」或「蓋牌默唸自檢」。' }
     };
 
+    // 評分扣分權重（百分制，最低保底 20 分）
+    const SCORE_RULES = {
+        RETRY_PENALTY: 10,      // 一般重試每次 -10
+        TONE_PENALTY: 5,        // 僅聲調錯誤每次 -5
+        PEEK_PENALTY: 15,       // 查看提示（偷看）每次 -15
+        MIN_SCORE: 20           // 完成保底分
+    };
+
     const state = {
         lessonData: null,
         currentLevel: 1,
-        queue: [],            // 待練習的句子索引佇列
+        queue: [],              // 待練習的句子索引佇列
         queuePos: 0,
-        completedLevels: {},  // { 1: true, ... }
-        lv4Mode: 'typing',    // 'typing' | 'flip'
-        weakWords: {},        // { "白糖粿|pe̍h-thn̂g-kué": count }
+        completedLevels: {},    // { 1: true, ... }
+        levelScores: {},        // { 1: 92.5, ... } 各關總課文評分
+        sentenceStats: {},      // { sentIdx: { retries, toneRetries, peeks } }
+        sentenceScores: {},     // { sentIdx: 85 } 各句最新百分制得分
+        lv4Mode: 'typing',      // 'typing' | 'flip'
+        weakWords: {},          // { "白糖粿|pe̍h-thn̂g-kué": count }
         totalMistakes: 0,
         totalPeeks: 0,
         sentencePassed: false,
         peekedThisSentence: false,
         // Lv.1 專屬暫存
         lv1WrongStreak: 0,
-        lv1Slots: [],         // [{ targetIdx, placedBankIdx }]
-        lv1Bank: []           // [{ origIdx, token, used }]
+        lv1Slots: [],           // [{ targetIdx, placedBankIdx, isCorrect, isWrong }]
+        lv1Bank: []             // [{ origIdx, token, used }]
     };
 
     const modalAudio = new Audio();
     let modalEl = null;
 
     // -----------------------------------------------------
-    // 1. 共用工具函式
+    // 1. 共用工具與評分引擎
     // -----------------------------------------------------
     function escapeHtml(str) {
         return String(str || '')
@@ -502,6 +513,107 @@ window.MasteryApp = (function () {
         if (!token || !token.han) return;
         const key = token.han + '|' + (token.tl || '');
         state.weakWords[key] = (state.weakWords[key] || 0) + 1;
+    }
+
+    function getSentenceStat(sentIdx) {
+        if (!state.sentenceStats[sentIdx]) {
+            state.sentenceStats[sentIdx] = { retries: 0, toneRetries: 0, peeks: 0 };
+        }
+        return state.sentenceStats[sentIdx];
+    }
+
+    function recordSentencePenalty(sentIdx, type) {
+        const stat = getSentenceStat(sentIdx);
+        if (type === 'retry') stat.retries++;
+        else if (type === 'tone') stat.toneRetries++;
+        else if (type === 'peek') stat.peeks++;
+    }
+
+    function calculateSentenceScore(stat) {
+        const deduction =
+            (stat.retries || 0) * SCORE_RULES.RETRY_PENALTY +
+            (stat.toneRetries || 0) * SCORE_RULES.TONE_PENALTY +
+            (stat.peeks || 0) * SCORE_RULES.PEEK_PENALTY;
+        return Math.max(SCORE_RULES.MIN_SCORE, 100 - deduction);
+    }
+
+    function getTotalLessonScore() {
+        const totalSentences = state.lessonData ? state.lessonData.sentences.length : 0;
+        if (totalSentences === 0) return 0;
+        let sum = 0;
+        Object.keys(state.sentenceScores).forEach(function (k) {
+            sum += state.sentenceScores[k];
+        });
+        return Number((sum / totalSentences).toFixed(1));
+    }
+
+    function getGradeInfo(score) {
+        if (score >= 90) return { letter: 'S', cls: 'grade-s', label: '精熟大師' };
+        if (score >= 80) return { letter: 'A', cls: 'grade-a', label: '表現優異' };
+        if (score >= 60) return { letter: 'B', cls: 'grade-b', label: '穩定進步' };
+        return { letter: 'C', cls: 'grade-c', label: '再接再厲' };
+    }
+
+    function finalizeSentenceScore(sentIdx) {
+        const stat = getSentenceStat(sentIdx);
+        const score = calculateSentenceScore(stat);
+        state.sentenceScores[sentIdx] = score;
+
+        const totalLessonScore = getTotalLessonScore();
+        state.levelScores[state.currentLevel] = totalLessonScore;
+        renderLevelTabs();
+
+        return {
+            score: score,
+            stat: stat,
+            totalLessonScore: totalLessonScore,
+            completedCount: Object.keys(state.sentenceScores).length,
+            totalCount: state.lessonData.sentences.length
+        };
+    }
+
+    function buildSentenceScoreHtml(scoreRes) {
+        let badgeCls = 'm-sent-score-badge';
+        if (scoreRes.score < 60) badgeCls += ' is-low';
+        else if (scoreRes.score < 80) badgeCls += ' is-mid';
+
+        const details = [];
+        if (scoreRes.stat.retries > 0) details.push('重試 ' + scoreRes.stat.retries + ' 次');
+        if (scoreRes.stat.toneRetries > 0) details.push('聲調修正 ' + scoreRes.stat.toneRetries + ' 次');
+        if (scoreRes.stat.peeks > 0) details.push('查看提示 ' + scoreRes.stat.peeks + ' 次');
+
+        const detailText = details.length > 0
+            ? '（' + details.join('、') + '）'
+            : '（一次過關，無查看提示！）';
+
+        return (
+            '<div class="m-sent-score-line">' +
+                '<span class="' + badgeCls + '"><i class="fas fa-award"></i> 本句得分：' + scoreRes.score + ' 分</span>' +
+                '<span class="m-sent-score-detail">' + detailText + '｜課文總分已累加至 <strong>' + scoreRes.totalLessonScore + '</strong> / 100</span>' +
+            '</div>'
+        );
+    }
+
+    function updateLiveScoreDisplay(stage, withBump) {
+        if (!stage || !state.lessonData) return;
+        const total = state.lessonData.sentences.length;
+        const done = Object.keys(state.sentenceScores).length;
+        const score = getTotalLessonScore();
+
+        const scoreValEl = stage.querySelector('#m-total-score-val');
+        const doneEl = stage.querySelector('#m-done-count');
+        const fillEl = stage.querySelector('#m-progress-fill');
+        const pillEl = stage.querySelector('#m-score-pill');
+
+        if (scoreValEl) scoreValEl.textContent = score;
+        if (doneEl) doneEl.textContent = done;
+        if (fillEl && total > 0) fillEl.style.width = Math.round((done / total) * 100) + '%';
+
+        if (pillEl && withBump) {
+            pillEl.classList.remove('is-bump');
+            void pillEl.offsetWidth; // 觸發重繪以重播動畫
+            pillEl.classList.add('is-bump');
+        }
     }
 
     // -----------------------------------------------------
@@ -545,7 +657,6 @@ window.MasteryApp = (function () {
         const lessons = document.querySelectorAll('.lesson-content');
         lessons.forEach(function (lessonEl) {
             if (lessonEl.querySelector('.mastery-entry-wrap')) return;
-            // 排除尚未有課文的預留頁（例如 B1L4、素養）
             const hasParagraph = lessonEl.querySelectorAll('p').length > 0;
             if (!hasParagraph) return;
 
@@ -611,7 +722,12 @@ window.MasteryApp = (function () {
             const icon = state.completedLevels[lv]
                 ? '<i class="fas fa-check-circle"></i>'
                 : '<i class="fas fa-layer-group"></i>';
-            btn.innerHTML = icon + ' ' + LEVEL_META[lv].name;
+
+            const scoreTag = state.levelScores[lv] !== undefined
+                ? ' <span class="m-tab-score">' + state.levelScores[lv] + '分</span>'
+                : '';
+
+            btn.innerHTML = icon + ' ' + LEVEL_META[lv].name + scoreTag;
 
             btn.addEventListener('click', function () {
                 switchLevel(lv);
@@ -627,7 +743,6 @@ window.MasteryApp = (function () {
         if (typeof window.stopAllAudio === 'function') {
             window.stopAllAudio();
         }
-        // 確保該課的重點詞語已從試算表套用到 DOM
         if (typeof window.loadVocabForLesson === 'function') {
             await window.loadVocabForLesson(lessonId);
         }
@@ -641,6 +756,7 @@ window.MasteryApp = (function () {
         ensureModal();
         state.lessonData = data;
         state.completedLevels = {};
+        state.levelScores = {};
         state.weakWords = {};
         state.lv4Mode = 'typing';
 
@@ -666,6 +782,9 @@ window.MasteryApp = (function () {
         state.currentLevel = lv;
         state.queue = state.lessonData.sentences.map(function (_, idx) { return idx; });
         state.queuePos = 0;
+        state.sentenceStats = {};
+        state.sentenceScores = {};
+        state.levelScores[lv] = 0;
         state.totalMistakes = 0;
         state.totalPeeks = 0;
         renderLevelTabs();
@@ -673,9 +792,12 @@ window.MasteryApp = (function () {
     }
 
     function buildStatusBarHtml(sent) {
-        const total = state.queue.length;
-        const currentNum = Math.min(state.queuePos + 1, total);
-        const pct = total > 0 ? Math.round((state.queuePos / total) * 100) : 0;
+        const uniqueTotal = state.lessonData ? state.lessonData.sentences.length : 0;
+        const doneCount = Object.keys(state.sentenceScores).length;
+        const queueTotal = state.queue.length;
+        const currentNum = Math.min(state.queuePos + 1, queueTotal);
+        const pct = uniqueTotal > 0 ? Math.round((doneCount / uniqueTotal) * 100) : 0;
+        const liveScore = getTotalLessonScore();
 
         let audioHtml = '';
         if (sent && sent.audioSrc) {
@@ -691,10 +813,15 @@ window.MasteryApp = (function () {
         return (
             '<div class="m-status-bar">' +
                 '<div class="m-progress-info">' +
-                    '<span>第 ' + currentNum + ' / ' + total + ' 句</span>' +
+                    '<span class="m-sent-badge">本關共 ' + uniqueTotal + ' 句</span>' +
+                    '<span>第 ' + currentNum + ' 題（已完成 <span id="m-done-count">' + doneCount + '</span>/' + uniqueTotal + '）</span>' +
                     '<div class="m-progress-track">' +
-                        '<div class="m-progress-fill" style="width:' + pct + '%"></div>' +
+                        '<div class="m-progress-fill" id="m-progress-fill" style="width:' + pct + '%"></div>' +
                     '</div>' +
+                '</div>' +
+                '<div class="m-score-pill" id="m-score-pill" title="隨每句完成持續累加至滿分 100">' +
+                    '<i class="fas fa-star"></i>' +
+                    '<span>總課文評分：<strong id="m-total-score-val">' + liveScore + '</strong> / 100</span>' +
                 '</div>' +
                 audioHtml +
             '</div>'
@@ -719,6 +846,7 @@ window.MasteryApp = (function () {
         // 若本關所有句子都已完成，進入通關結算
         if (state.queuePos >= state.queue.length) {
             state.completedLevels[state.currentLevel] = true;
+            state.levelScores[state.currentLevel] = getTotalLessonScore();
             renderLevelTabs();
             if (window.MasteryLevels && window.MasteryLevels.renderComplete) {
                 window.MasteryLevels.renderComplete(publicApi, stage);
@@ -752,7 +880,7 @@ window.MasteryApp = (function () {
     }
 
     // -----------------------------------------------------
-    // 6. Lv.1 詞塊重組（純羅馬字出題、答對鎖定並顯示漢字）
+    // 6. Lv.1 詞塊重組（純羅馬字出題、答對鎖定並顯示漢字＋評分）
     // -----------------------------------------------------
     function buildTailoOnlyHtml(token, isAlt) {
         const classes = ['m-word-stack', 'm-tl-only'];
@@ -792,7 +920,7 @@ window.MasteryApp = (function () {
         stage.innerHTML =
             buildStatusBarHtml(sent) +
             '<div class="m-instruction">' +
-                '<span><i class="fas fa-hand-pointer"></i> 只看羅馬字！依序點擊下方詞卡排回正確順序（送出後答對的詞塊會顯示漢字，點紅格可退回）。</span>' +
+                '<span><i class="fas fa-hand-pointer"></i> ' + LEVEL_META[1].desc + '</span>' +
             '</div>' +
             '<div class="m-answer-zone" id="m-lv1-zone"></div>' +
             '<div class="m-word-bank" id="m-lv1-bank"></div>' +
@@ -835,12 +963,10 @@ window.MasteryApp = (function () {
             if (slotObj.placedBankIdx !== null) {
                 const bankItem = state.lv1Bank[slotObj.placedBankIdx];
                 if (slotObj.isCorrect || state.sentencePassed) {
-                    // 答對的詞塊：鎖定並顯示漢字＋羅馬字（依該位置標準詞塊呈現，避免同音異字錯位）
                     const targetToken = sent.tokens[slotObj.targetIdx];
                     slotEl.classList.add('is-filled', 'is-correct');
                     slotEl.innerHTML = buildWordStackHtml(targetToken, mySlotIdx % 2 === 1);
                 } else {
-                    // 尚未檢查或答錯的詞塊：僅顯示羅馬字，點擊可退回下方詞卡區
                     slotEl.classList.add('is-filled');
                     if (slotObj.isWrong) slotEl.classList.add('is-wrong');
                     slotEl.innerHTML = buildTailoOnlyHtml(bankItem.token, mySlotIdx % 2 === 1);
@@ -860,7 +986,6 @@ window.MasteryApp = (function () {
             zone.appendChild(slotEl);
         });
 
-        // 渲染下方詞塊庫（全面只顯示羅馬字）
         bank.innerHTML = '';
         state.lv1Bank.forEach(function (item, bIdx) {
             const chip = document.createElement('button');
@@ -888,7 +1013,6 @@ window.MasteryApp = (function () {
             bank.appendChild(chip);
         });
 
-        // 渲染底部按鈕
         actions.innerHTML = '';
         if (state.sentencePassed) {
             const nextBtn = document.createElement('button');
@@ -938,6 +1062,7 @@ window.MasteryApp = (function () {
             return;
         }
 
+        const sentIdx = state.queue[state.queuePos];
         let wrongCount = 0;
 
         state.lv1Slots.forEach(function (slotObj) {
@@ -945,7 +1070,6 @@ window.MasteryApp = (function () {
             const targetToken = sent.tokens[slotObj.targetIdx];
             const placedToken = state.lv1Bank[slotObj.placedBankIdx].token;
 
-            // 只顯示羅馬字時，只要羅馬字完全相符即判對（避免同音異字卡誤判）
             const isMatch = placedToken.tl === targetToken.tl;
             if (isMatch) {
                 slotObj.isCorrect = true;
@@ -959,12 +1083,17 @@ window.MasteryApp = (function () {
 
         if (wrongCount === 0) {
             state.sentencePassed = true;
+            const scoreRes = finalizeSentenceScore(sentIdx);
             feedback.className = 'm-feedback ok';
-            feedback.textContent = '太棒了！順序完全正確，漢字已全部揭曉！';
+            feedback.innerHTML =
+                '<div>太棒了！順序完全正確，漢字已全部揭曉！</div>' +
+                buildSentenceScoreHtml(scoreRes);
             drawLv1Board(stage, sent);
+            updateLiveScoreDisplay(stage, true);
         } else {
             state.totalMistakes++;
             state.lv1WrongStreak++;
+            recordSentencePenalty(sentIdx, 'retry');
             drawLv1Board(stage, sent);
 
             if (state.lv1WrongStreak >= 2) {
@@ -981,6 +1110,7 @@ window.MasteryApp = (function () {
             }
         }
     }
+
     // -----------------------------------------------------
     // 7. 匯出介面給下段 Lv.2~Lv.4 模組使用
     // -----------------------------------------------------
@@ -992,6 +1122,12 @@ window.MasteryApp = (function () {
         buildStatusBarHtml: buildStatusBarHtml,
         bindStatusBarAudio: bindStatusBarAudio,
         recordWeakWord: recordWeakWord,
+        recordSentencePenalty: recordSentencePenalty,
+        finalizeSentenceScore: finalizeSentenceScore,
+        buildSentenceScoreHtml: buildSentenceScoreHtml,
+        updateLiveScoreDisplay: updateLiveScoreDisplay,
+        getTotalLessonScore: getTotalLessonScore,
+        getGradeInfo: getGradeInfo,
         requeueCurrentSentence: requeueCurrentSentence,
         goNextSentence: goNextSentence,
         switchLevel: switchLevel,
