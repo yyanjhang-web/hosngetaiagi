@@ -7,6 +7,32 @@ window.MasteryCore = (function () {
     'use strict';
 
     // -----------------------------------------------------
+    // 0. 精準音檔時間軸設定區（未來用 ?sync=1 匯出後直接貼於此處）
+    //    格式範例：
+    //    "B1L1": { "p1_s1": [0.0, 4.2], "p1_s2": [4.2, 9.8] }
+    // -----------------------------------------------------
+    const BUILTIN_AUDIO_SYNC = {};
+
+    function getAudioSyncRange(lessonId, sentId) {
+        const externalMap = window.MASTERY_AUDIO_SYNC && window.MASTERY_AUDIO_SYNC[lessonId];
+        const builtinMap = BUILTIN_AUDIO_SYNC[lessonId];
+        const pair = (externalMap && externalMap[sentId]) || (builtinMap && builtinMap[sentId]);
+        if (Array.isArray(pair) && pair.length >= 2) {
+            const start = Number(pair[0]);
+            const end = Number(pair[1]);
+            if (!isNaN(start) && !isNaN(end) && end > start) {
+                return { start: start, end: end, isSynced: true };
+            }
+        }
+        return null;
+    }
+
+    function setTempAudioSync(lessonId, lessonSyncMap) {
+        if (!window.MASTERY_AUDIO_SYNC) window.MASTERY_AUDIO_SYNC = {};
+        window.MASTERY_AUDIO_SYNC[lessonId] = lessonSyncMap || {};
+    }
+
+    // -----------------------------------------------------
     // 1. 教育部台羅調號轉換與比對引擎
     // -----------------------------------------------------
     const TONE_MARKS = {
@@ -21,14 +47,10 @@ window.MasteryCore = (function () {
         '9': '\u030B'  // 第九調 (double acute)
     };
 
-    /**
-     * 將單一數字調音節轉成台羅調號 (例如: tai5 -> tâi, thng5 -> thn̂g, m7 -> m̄)
-     */
     function applyToneToSyllable(rawSyllable) {
         const match = rawSyllable.match(/^([a-zA-Z\u0300-\u036f]+)([1-9])$/);
         if (!match) return rawSyllable;
 
-        // 先移除可能已存在的舊調號，避免重複疊加
         const base = match[1].normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         const toneNum = match[2];
         const mark = TONE_MARKS[toneNum] || '';
@@ -37,36 +59,22 @@ window.MasteryCore = (function () {
         const lower = base.toLowerCase();
         let targetIdx = -1;
 
-        // 依教育部台羅標調優先順序尋找落點
-        // 1. a 最優先
         const idxA = lower.indexOf('a');
         if (idxA !== -1) {
             targetIdx = idxA;
-        }
-        // 2. oo 標在第一個 o
-        else if (lower.indexOf('oo') !== -1) {
+        } else if (lower.indexOf('oo') !== -1) {
             targetIdx = lower.indexOf('oo');
-        }
-        // 3. e 次之
-        else if (lower.indexOf('e') !== -1) {
+        } else if (lower.indexOf('e') !== -1) {
             targetIdx = lower.indexOf('e');
-        }
-        // 4. o 再次之
-        else if (lower.indexOf('o') !== -1) {
+        } else if (lower.indexOf('o') !== -1) {
             targetIdx = lower.indexOf('o');
-        }
-        // 5. i / u 雙母音標在後者 (iu -> u, ui -> i)，單母音標自己
-        else {
+        } else {
             const lastIU = Math.max(lower.lastIndexOf('i'), lower.lastIndexOf('u'));
             if (lastIU !== -1) {
                 targetIdx = lastIU;
-            }
-            // 6. 韻化輔音 m
-            else if (lower.indexOf('m') !== -1) {
+            } else if (lower.indexOf('m') !== -1) {
                 targetIdx = lower.indexOf('m');
-            }
-            // 7. 韻化輔音 ng (含 nng，標在 g 前面的那個 n)
-            else if (lower.indexOf('ng') !== -1) {
+            } else if (lower.indexOf('ng') !== -1) {
                 targetIdx = lower.indexOf('ng');
             }
         }
@@ -77,11 +85,8 @@ window.MasteryCore = (function () {
         return result.normalize('NFC');
     }
 
-    /**
-     * 將整串含數字調的文字即時轉為台羅調號
-     */
     function convertNumbersToTailo(str) {
-      if (!str) return '';
+        if (!str) return '';
         const nfd = str.normalize('NFD');
         const converted = nfd.replace(/[a-zA-Z\u0300-\u036f]+[1-9]/g, function (seg) {
             return applyToneToSyllable(seg);
@@ -89,9 +94,6 @@ window.MasteryCore = (function () {
         return converted.normalize('NFC');
     }
 
-    /**
-     * 移除所有聲調符號與非英文字母（用於檢查「拼字對但聲調錯」）
-     */
     function stripTonesAndSep(str) {
         return convertNumbersToTailo(str)
             .normalize('NFD')
@@ -100,9 +102,6 @@ window.MasteryCore = (function () {
             .replace(/[^a-z0-9]/g, '');
     }
 
-    /**
-     * 保留聲調符號，但正規化大小寫與連字號/空白差異
-     */
     function normalizeForExact(str) {
         return convertNumbersToTailo(str)
             .normalize('NFC')
@@ -111,10 +110,6 @@ window.MasteryCore = (function () {
             .trim();
     }
 
-    /**
-     * 比對學生輸入與標準台羅答案
-     * 回傳: 'correct' | 'almost' (拼字對但聲調錯) | 'wrong'
-     */
     function compareTailo(userInput, targetTailo) {
         const cleanedInput = (userInput || '').trim();
         if (!cleanedInput) return 'wrong';
@@ -126,7 +121,6 @@ window.MasteryCore = (function () {
             return 'correct';
         }
 
-        // 檢查是否只有聲調不符（拼字字母完全正確）
         const baseUser = stripTonesAndSep(cleanedInput);
         const baseTarget = stripTonesAndSep(targetTailo);
         if (baseUser && baseUser === baseTarget) {
@@ -136,9 +130,6 @@ window.MasteryCore = (function () {
         return 'wrong';
     }
 
-    /**
-     * 產生 Lv.3 用的音節首字母提示 (例: thinn-khì -> t____-k__)
-     */
     function makeSyllableHint(tailo) {
         if (!tailo) return '';
         return tailo
@@ -147,7 +138,6 @@ window.MasteryCore = (function () {
                 if (part === '-' || part === '--') return part;
                 const trimmed = part.trim();
                 if (!trimmed) return '';
-                // 取出第一個純英文字母（不含調號）
                 const base = trimmed.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
                 if (base.length <= 1) return '_';
                 return base[0] + '_'.repeat(Math.min(base.length - 1, 3));
@@ -158,10 +148,6 @@ window.MasteryCore = (function () {
     // -----------------------------------------------------
     // 2. 現有 HTML 課文 DOM 自動解析器
     // -----------------------------------------------------
-
-    /**
-     * 從 <ruby> 節點取出漢字、台羅與是否為重點詞語
-     */
     function extractRubyInfo(rubyEl) {
         const rtEl = rubyEl.querySelector('rt');
         const tl = rtEl ? rtEl.textContent.trim() : '';
@@ -179,16 +165,10 @@ window.MasteryCore = (function () {
         return { han: han, tl: tl, isVocab: isVocab };
     }
 
-    /**
-     * 判斷某段文字中是否包含拉丁字母（用來排除像「零食」這種華語註解）
-     */
     function hasLatinLetter(str) {
         return /[a-zA-Z]/.test(str || '');
     }
 
-    /**
-     * 掃描整個 <p> 節點，將相連的 <ruby> 合併為詞塊，保留標點與換行
-     */
     function tokenizeParagraph(pEl) {
         const rawItems = [];
         const nodes = Array.from(pEl.childNodes);
@@ -201,7 +181,6 @@ window.MasteryCore = (function () {
             } else if (node.nodeType === Node.TEXT_NODE) {
                 const txt = node.textContent.replace(/\s+/g, '');
                 if (txt.length > 0) {
-                    // 將連續省略號 ⋯⋯ 或標點逐字切開
                     const chars = txt.match(/⋯⋯|\.\.\.|./gu) || [];
                     chars.forEach(function (ch) {
                         rawItems.push({ type: 'punct', text: ch });
@@ -210,7 +189,6 @@ window.MasteryCore = (function () {
             }
         });
 
-        // 依台羅連字號 (- / --) 規則合併相鄰的 ruby 為完整詞塊
         const tokens = [];
         let currentWord = null;
 
@@ -263,14 +241,42 @@ window.MasteryCore = (function () {
     }
 
     /**
-     * 將段落的 token 陣列切成適合平板練習的短句（每句約 4~12 個詞）
+     * 依音節數與標點停頓估算該句朗讀時間權重
      */
+    function estimateSentenceWeight(sentTokens) {
+        const pausePuncts = new Set(['，', '。', '！', '？', '；', '：', '、', '⋯⋯']);
+        let weight = 0;
+        sentTokens.forEach(function (tk) {
+            if (tk.type === 'word') {
+                const sylCount = (tk.tl || '').split(/-+/).filter(Boolean).length || 1;
+                weight += sylCount;
+            } else if (tk.type === 'punct' && pausePuncts.has(tk.text)) {
+                weight += 0.8;
+            }
+        });
+        return Math.max(weight, 1);
+    }
+
+    /**
+     * 將 token 陣列組回純文字（供上一句提示與打點工具顯示）
+     */
+    function buildPlainText(sentTokens) {
+        const han = sentTokens
+            .map(function (tk) { return tk.type === 'word' ? tk.han : tk.text; })
+            .join('');
+        const tl = sentTokens
+            .map(function (tk) { return tk.type === 'word' ? tk.tl : tk.text; })
+            .join(' ')
+            .replace(/\s+([，。！？；：、」』）])/g, '$1')
+            .replace(/([「『（])\s+/g, '$1');
+        return { han: han, tl: tl };
+    }
+
     function splitIntoSentences(tokens, audioSrc, paraIndex) {
         const majorEndings = new Set(['。', '！', '？', '；']);
         const closingQuotes = new Set(['」', '』', '）', ')']);
         const minorBreaks = new Set(['，', '：', '⋯⋯']);
 
-        // 第一階段：依句末標點與 <br> 切句
         const rawSentences = [];
         let buf = [];
 
@@ -287,7 +293,6 @@ window.MasteryCore = (function () {
             buf.push(tk);
 
             if (tk.type === 'punct' && majorEndings.has(tk.text)) {
-                // 若下一個符號是下引號，一併收進這一句再切斷
                 if (i + 1 < tokens.length && tokens[i + 1].type === 'punct' && closingQuotes.has(tokens[i + 1].text)) {
                     buf.push(tokens[i + 1]);
                     i++;
@@ -300,7 +305,6 @@ window.MasteryCore = (function () {
             rawSentences.push(buf);
         }
 
-        // 第二階段：若單句詞數超過 12 個，在逗號處智慧切分，避免平板畫面過長
         const MAX_WORDS = 12;
         const MIN_WORDS_BEFORE_SPLIT = 5;
         const finalSentences = [];
@@ -342,24 +346,38 @@ window.MasteryCore = (function () {
             }
         });
 
-        // 幫每一個句子加上 ID、段次與對應音檔路徑
-        return finalSentences
-            .filter(function (s) {
-                return s.some(function (t) { return t.type === 'word'; });
-            })
-            .map(function (sTokens, idx) {
-                return {
-                    id: 'p' + (paraIndex + 1) + '_s' + (idx + 1),
-                    paraNum: paraIndex + 1,
-                    audioSrc: audioSrc || '',
-                    tokens: sTokens
-                };
-            });
+        const validSentences = finalSentences.filter(function (s) {
+            return s.some(function (t) { return t.type === 'word'; });
+        });
+
+        // 計算本段總音節權重，估算各句在整段音檔內的區間比例
+        const weights = validSentences.map(estimateSentenceWeight);
+        const totalWeight = weights.reduce(function (acc, w) { return acc + w; }, 0) || 1;
+        let accWeight = 0;
+
+        return validSentences.map(function (sTokens, idx) {
+            const estStartRatio = accWeight / totalWeight;
+            accWeight += weights[idx];
+            const estEndRatio = accWeight / totalWeight;
+            const prevSentence = idx > 0 ? buildPlainText(validSentences[idx - 1]) : null;
+            const plain = buildPlainText(sTokens);
+
+            return {
+                id: 'p' + (paraIndex + 1) + '_s' + (idx + 1),
+                paraNum: paraIndex + 1,
+                paraSentIndex: idx + 1,
+                paraSentTotal: validSentences.length,
+                estStartRatio: estStartRatio,
+                estEndRatio: estEndRatio,
+                prevSentence: prevSentence,
+                plainHan: plain.han,
+                plainTl: plain.tl,
+                audioSrc: audioSrc || '',
+                tokens: sTokens
+            };
+        });
     }
 
-    /**
-     * 解析指定課別的完整資料（標題＋所有句子＋生詞統計）
-     */
     function parseLesson(lessonId) {
         const container = document.getElementById(lessonId);
         if (!container) return null;
@@ -367,7 +385,6 @@ window.MasteryCore = (function () {
         const paragraphs = Array.from(container.querySelectorAll('p'));
         if (paragraphs.length === 0) return null;
 
-        // 抓取課文標題文字
         const h3 = container.querySelector('h3');
         let titleHan = lessonId;
         if (h3) {
@@ -383,7 +400,6 @@ window.MasteryCore = (function () {
 
         const sentences = [];
         paragraphs.forEach(function (pEl, pIdx) {
-            // 尋找緊接在段落上方的音檔播放器
             let audioSrc = '';
             let prev = pEl.previousElementSibling;
             if (prev && prev.classList.contains('audio-player')) {
@@ -406,9 +422,6 @@ window.MasteryCore = (function () {
         };
     }
 
-    /**
-     * 洗牌工具（確保洗牌後順序不會剛好跟原順序一模一樣）
-     */
     function shuffleCards(arr) {
         const copy = arr.slice();
         if (copy.length <= 1) return copy;
@@ -430,13 +443,14 @@ window.MasteryCore = (function () {
         return copy;
     }
 
-    // 匯出給後半部遊戲引擎使用
     return {
         convertNumbersToTailo: convertNumbersToTailo,
         compareTailo: compareTailo,
         makeSyllableHint: makeSyllableHint,
         parseLesson: parseLesson,
-        shuffleCards: shuffleCards
+        shuffleCards: shuffleCards,
+        getAudioSyncRange: getAudioSyncRange,
+        setTempAudioSync: setTempAudioSync
     };
 })();
 /* =========================================================
