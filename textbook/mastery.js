@@ -2200,4 +2200,357 @@ if (document.readyState === 'loading') {
 } else {
     window.MasteryApp.init();
 }
+/* =========================================================
+   隱藏教師時間軸打點小工具（僅網址帶 ?sync=1 時啟動）
+   平常網頁完全不顯示任何按鈕，不影響學生介面
+   ========================================================= */
+(function () {
+    'use strict';
 
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('sync') !== '1') return;
+
+    const syncAudio = new Audio();
+    const syncStore = {}; // { lessonId: { sentId: [start, end] } }
+    let panelEl = null;
+    let currentLessonId = '';
+    let currentLessonData = null;
+    let currentParaNum = 1;
+    let paraSentences = [];
+    let activeIdx = 0;
+
+    function round2(num) {
+        return Math.round(num * 100) / 100;
+    }
+
+    function getAvailableLessons() {
+        return Array.from(document.querySelectorAll('.lesson-content'))
+            .filter(function (el) { return el.querySelectorAll('p').length > 0; })
+            .map(function (el) { return el.id; });
+    }
+
+    function ensureLessonStore(lessonId, lessonData) {
+        if (!syncStore[lessonId]) {
+            syncStore[lessonId] = {};
+            lessonData.sentences.forEach(function (s) {
+                const existing = window.MasteryCore.getAudioSyncRange(lessonId, s.id);
+                if (existing) {
+                    syncStore[lessonId][s.id] = [round2(existing.start), round2(existing.end)];
+                }
+            });
+        }
+        return syncStore[lessonId];
+    }
+
+    function buildSyncPanel() {
+        if (panelEl) return;
+
+        const lessons = getAvailableLessons();
+        if (lessons.length === 0) return;
+
+        panelEl = document.createElement('div');
+        panelEl.id = 'm-sync-panel';
+        panelEl.innerHTML =
+            '<div class="ms-head">' +
+                '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+                    '<strong style="font-size:18px;color:#38bdf8;"><i class="fas fa-stopwatch"></i> 教師音檔打點工具</strong>' +
+                    '<select id="ms-lesson-select" style="padding:6px 10px;border-radius:6px;font-size:15px;"></select>' +
+                    '<select id="ms-para-select" style="padding:6px 10px;border-radius:6px;font-size:15px;"></select>' +
+                    '<span id="ms-clock" style="font-family:monospace;font-size:16px;color:#fde047;min-width:110px;">0.00s / 0.00s</span>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                    '<button type="button" class="m-btn m-btn-primary" id="ms-play-btn" style="padding:8px 16px;font-size:15px;"><i class="fas fa-play"></i> 播放本段</button>' +
+                    '<button type="button" class="m-btn m-btn-warn" id="ms-mark-btn" style="padding:8px 16px;font-size:15px;"><i class="fas fa-flag"></i> 標記此句結束（空白鍵）</button>' +
+                    '<button type="button" class="m-btn m-btn-secondary" id="ms-reset-para" style="padding:8px 14px;font-size:14px;">重設本段</button>' +
+                    '<button type="button" class="m-btn m-btn-success" id="ms-apply-btn" style="padding:8px 16px;font-size:15px;">套用並試玩</button>' +
+                    '<button type="button" class="m-btn m-btn-secondary" id="ms-close-btn" style="padding:8px 14px;font-size:14px;">關閉</button>' +
+                '</div>' +
+            '</div>' +
+            '<div class="ms-body">' +
+                '<p style="color:#94a3b8;font-size:14px;margin:0 0 12px;">操作方式：按「播放本段」後，每聽完目前藍框句子就按一下 <strong>空白鍵（Space）</strong>，系統會自動記下結束秒數並跳到下一句。也可直接修改數字或點擊任一句試聽。</p>' +
+                '<div id="ms-rows"></div>' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;">' +
+                    '<strong style="color:#4ade80;font-size:14px;">匯出程式碼（貼入 mastery.js 前半部的 BUILTIN_AUDIO_SYNC 即可永久生效）：</strong>' +
+                    '<button type="button" class="m-btn m-btn-primary" id="ms-copy-btn" style="padding:6px 14px;font-size:13px;"><i class="fas fa-copy"></i> 複製內容</button>' +
+                '</div>' +
+                '<textarea id="ms-output" class="ms-output" readonly></textarea>' +
+            '</div>';
+
+        document.body.appendChild(panelEl);
+
+        const lessonSelect = panelEl.querySelector('#ms-lesson-select');
+        lessons.forEach(function (id) {
+            const opt = document.createElement('option');
+            opt.value = id;
+            opt.textContent = id;
+            lessonSelect.appendChild(opt);
+        });
+
+        lessonSelect.addEventListener('change', function () {
+            loadSyncLesson(lessonSelect.value);
+        });
+
+        panelEl.querySelector('#ms-para-select').addEventListener('change', function (e) {
+            loadSyncParagraph(Number(e.target.value));
+        });
+
+        panelEl.querySelector('#ms-play-btn').addEventListener('click', function (e) {
+            e.currentTarget.blur();
+            toggleSyncPlay();
+        });
+
+        panelEl.querySelector('#ms-mark-btn').addEventListener('click', function (e) {
+            e.currentTarget.blur();
+            markCurrentSentenceEnd();
+        });
+
+        panelEl.querySelector('#ms-reset-para').addEventListener('click', function (e) {
+            e.currentTarget.blur();
+            const map = syncStore[currentLessonId];
+            if (map) {
+                paraSentences.forEach(function (s) { delete map[s.id]; });
+            }
+            activeIdx = 0;
+            syncAudio.pause();
+            syncAudio.currentTime = 0;
+            renderSyncRows();
+            updateSyncOutput();
+        });
+
+        panelEl.querySelector('#ms-copy-btn').addEventListener('click', function () {
+            const out = panelEl.querySelector('#ms-output');
+            out.select();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(out.value);
+            } else {
+                document.execCommand('copy');
+            }
+            alert('已複製時間軸程式碼！貼到 mastery.js 的 BUILTIN_AUDIO_SYNC 大括號內即可永久保存。');
+        });
+
+        panelEl.querySelector('#ms-apply-btn').addEventListener('click', function () {
+            Object.keys(syncStore).forEach(function (lid) {
+                window.MasteryCore.setTempAudioSync(lid, syncStore[lid]);
+            });
+            syncAudio.pause();
+            panelEl.style.display = 'none';
+            alert('已暫時套用剛剛標記的時間軸，現在可以直接點選「精熟課文」測試精準切句效果！');
+        });
+
+        panelEl.querySelector('#ms-close-btn').addEventListener('click', function () {
+            syncAudio.pause();
+            panelEl.style.display = 'none';
+        });
+
+        window.addEventListener('keydown', function (e) {
+            if (!panelEl || panelEl.style.display === 'none') return;
+            const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                markCurrentSentenceEnd();
+            }
+        });
+
+        syncAudio.addEventListener('timeupdate', updateClock);
+        syncAudio.addEventListener('loadedmetadata', updateClock);
+        syncAudio.addEventListener('ended', function () {
+            updatePlayBtn();
+            // 音檔播完時，若最後一句尚未記下結束時間，自動補上總長度
+            const lastSent = paraSentences[activeIdx];
+            if (lastSent && syncAudio.duration) {
+                const map = syncStore[currentLessonId];
+                const prevEnd = activeIdx > 0 && map[paraSentences[activeIdx - 1].id]
+                    ? map[paraSentences[activeIdx - 1].id][1]
+                    : 0;
+                const startVal = map[lastSent.id] ? map[lastSent.id][0] : prevEnd;
+                map[lastSent.id] = [round2(startVal), round2(syncAudio.duration)];
+                renderSyncRows();
+                updateSyncOutput();
+            }
+        });
+
+        loadSyncLesson(lessons[0]);
+    }
+
+    function updateClock() {
+        const el = panelEl ? panelEl.querySelector('#ms-clock') : null;
+        if (!el) return;
+        const cur = isNaN(syncAudio.currentTime) ? 0 : syncAudio.currentTime;
+        const dur = isNaN(syncAudio.duration) ? 0 : syncAudio.duration;
+        el.textContent = cur.toFixed(2) + 's / ' + dur.toFixed(2) + 's';
+    }
+
+    function updatePlayBtn() {
+        const btn = panelEl ? panelEl.querySelector('#ms-play-btn') : null;
+        if (!btn) return;
+        btn.innerHTML = syncAudio.paused
+            ? '<i class="fas fa-play"></i> 播放本段'
+            : '<i class="fas fa-pause"></i> 暫停';
+    }
+
+    function toggleSyncPlay() {
+        if (!syncAudio.src) return;
+        if (syncAudio.paused) {
+            syncAudio.play().catch(function () {});
+        } else {
+            syncAudio.pause();
+        }
+        updatePlayBtn();
+    }
+
+    function loadSyncLesson(lessonId) {
+        currentLessonId = lessonId;
+        currentLessonData = window.MasteryCore.parseLesson(lessonId);
+        if (!currentLessonData) return;
+
+        ensureLessonStore(lessonId, currentLessonData);
+
+        const paraNums = [];
+        currentLessonData.sentences.forEach(function (s) {
+            if (paraNums.indexOf(s.paraNum) === -1) paraNums.push(s.paraNum);
+        });
+
+        const paraSelect = panelEl.querySelector('#ms-para-select');
+        paraSelect.innerHTML = '';
+        paraNums.forEach(function (pNum) {
+            const opt = document.createElement('option');
+            opt.value = pNum;
+            opt.textContent = '第 ' + pNum + ' 段';
+            paraSelect.appendChild(opt);
+        });
+
+        loadSyncParagraph(paraNums[0] || 1);
+    }
+
+    function loadSyncParagraph(paraNum) {
+        currentParaNum = paraNum;
+        paraSentences = currentLessonData.sentences.filter(function (s) {
+            return s.paraNum === paraNum;
+        });
+        activeIdx = 0;
+
+        syncAudio.pause();
+        const src = paraSentences[0] ? paraSentences[0].audioSrc : '';
+        syncAudio.src = src;
+        syncAudio.currentTime = 0;
+        updatePlayBtn();
+        updateClock();
+        renderSyncRows();
+        updateSyncOutput();
+    }
+
+    function markCurrentSentenceEnd() {
+        if (!paraSentences[activeIdx]) return;
+        const map = syncStore[currentLessonId];
+        const sent = paraSentences[activeIdx];
+        const now = round2(syncAudio.currentTime || 0);
+
+        const prevEnd = activeIdx > 0 && map[paraSentences[activeIdx - 1].id]
+            ? map[paraSentences[activeIdx - 1].id][1]
+            : 0;
+        const startVal = map[sent.id] ? map[sent.id][0] : prevEnd;
+
+        if (now <= startVal) return;
+
+        map[sent.id] = [round2(startVal), now];
+
+        // 自動把下一句的起點接上此句的終點
+        if (activeIdx + 1 < paraSentences.length) {
+            const nextSent = paraSentences[activeIdx + 1];
+            const nextEnd = map[nextSent.id] ? map[nextSent.id][1] : round2(now + 2);
+            map[nextSent.id] = [now, Math.max(nextEnd, round2(now + 0.5))];
+            activeIdx++;
+        } else {
+            syncAudio.pause();
+            updatePlayBtn();
+        }
+
+        renderSyncRows();
+        updateSyncOutput();
+    }
+
+    function renderSyncRows() {
+        const container = panelEl.querySelector('#ms-rows');
+        const map = syncStore[currentLessonId] || {};
+        container.innerHTML = '';
+
+        paraSentences.forEach(function (sent, idx) {
+            const pair = map[sent.id];
+            const row = document.createElement('div');
+            row.className = 'ms-row' + (idx === activeIdx ? ' is-current' : '') + (pair ? ' is-done' : '');
+
+            const textDiv = document.createElement('div');
+            textDiv.innerHTML =
+                '<div style="font-size:13px;color:#94a3b8;">' + sent.id + '（第 ' + sent.paraSentIndex + '/' + sent.paraSentTotal + ' 句）</div>' +
+                '<div style="font-size:18px;font-weight:bold;">' + window.MasteryApp.escapeHtml(sent.plainHan) + '</div>' +
+                '<div style="font-size:13px;color:#cbd5e1;">' + window.MasteryApp.escapeHtml(sent.plainTl) + '</div>';
+
+            const inputsDiv = document.createElement('div');
+            inputsDiv.className = 'ms-time-inputs';
+
+            const startInput = document.createElement('input');
+            startInput.type = 'number';
+            startInput.step = '0.1';
+            startInput.min = '0';
+            startInput.placeholder = '起(秒)';
+            startInput.value = pair ? pair[0] : '';
+
+            const endInput = document.createElement('input');
+            endInput.type = 'number';
+            endInput.step = '0.1';
+            endInput.min = '0';
+            endInput.placeholder = '迄(秒)';
+            endInput.value = pair ? pair[1] : '';
+
+            function saveManual() {
+                const sVal = parseFloat(startInput.value);
+                const eVal = parseFloat(endInput.value);
+                if (!isNaN(sVal) && !isNaN(eVal) && eVal > sVal) {
+                    map[sent.id] = [round2(sVal), round2(eVal)];
+                    row.classList.add('is-done');
+                    updateSyncOutput();
+                }
+            }
+
+            startInput.addEventListener('change', saveManual);
+            endInput.addEventListener('change', saveManual);
+            inputsDiv.addEventListener('click', function (e) { e.stopPropagation(); });
+
+            inputsDiv.appendChild(startInput);
+            inputsDiv.appendChild(document.createTextNode(' ~ '));
+            inputsDiv.appendChild(endInput);
+
+            row.appendChild(textDiv);
+            row.appendChild(inputsDiv);
+
+            row.addEventListener('click', function () {
+                activeIdx = idx;
+                if (pair && !isNaN(pair[0])) {
+                    syncAudio.currentTime = pair[0];
+                    updateClock();
+                }
+                renderSyncRows();
+            });
+
+            container.appendChild(row);
+        });
+    }
+
+    function updateSyncOutput() {
+        const out = panelEl.querySelector('#ms-output');
+        const cleaned = {};
+        Object.keys(syncStore).forEach(function (lid) {
+            if (Object.keys(syncStore[lid]).length > 0) {
+                cleaned[lid] = syncStore[lid];
+            }
+        });
+        out.value = 'const BUILTIN_AUDIO_SYNC = ' + JSON.stringify(cleaned, null, 2) + ';';
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', buildSyncPanel);
+    } else {
+        buildSyncPanel();
+    }
+})();
