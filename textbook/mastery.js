@@ -462,43 +462,45 @@ window.MasteryApp = (function () {
     'use strict';
 
     const LEVEL_META = {
-        1: { name: 'Lv.1 詞塊重組', desc: '只看羅馬字！依序點擊下方詞卡排回正確順序（送出後答對的詞塊會顯示漢字，點紅格可退回）。' },
+        1: { name: 'Lv.1 詞塊重組', desc: '只看羅馬字！可「點擊」自動填入／卸下，也可「拖曳」詞卡到任意空格或互相對調（答對鎖定並顯示漢字）。' },
         2: { name: 'Lv.2 生詞蒸發', desc: '看漢字拼出消失的生詞台羅（打數字如 tai5 會自動轉調號，長按眼睛可偷看）。' },
         3: { name: 'Lv.3 單軌消融', desc: '超過一半的台羅已消失！依漢字與首字母提示補齊台羅。' },
         4: { name: 'Lv.4 全盲重現', desc: '脫離文字提示！可切換「聽音拼寫」或「蓋牌默唸自檢」。' }
     };
 
-    // 評分扣分權重（百分制，最低保底 20 分）
     const SCORE_RULES = {
-        RETRY_PENALTY: 10,      // 一般重試每次 -10
-        TONE_PENALTY: 5,        // 僅聲調錯誤每次 -5
-        PEEK_PENALTY: 15,       // 查看提示（偷看）每次 -15
-        MIN_SCORE: 20           // 完成保底分
+        RETRY_PENALTY: 10,
+        TONE_PENALTY: 5,
+        PEEK_PENALTY: 15,
+        MIN_SCORE: 20
     };
 
     const state = {
         lessonData: null,
         currentLevel: 1,
-        queue: [],              // 待練習的句子索引佇列
+        queue: [],
         queuePos: 0,
-        completedLevels: {},    // { 1: true, ... }
-        levelScores: {},        // { 1: 92.5, ... } 各關總課文評分
-        sentenceStats: {},      // { sentIdx: { retries, toneRetries, peeks } }
-        sentenceScores: {},     // { sentIdx: 85 } 各句最新百分制得分
-        lv4Mode: 'typing',      // 'typing' | 'flip'
-        weakWords: {},          // { "白糖粿|pe̍h-thn̂g-kué": count }
+        completedLevels: {},
+        levelScores: {},
+        sentenceStats: {},
+        sentenceScores: {},
+        lv4Mode: 'typing',
+        audioSlow: false,
+        weakWords: {},
         totalMistakes: 0,
         totalPeeks: 0,
         sentencePassed: false,
         peekedThisSentence: false,
-        // Lv.1 專屬暫存
         lv1WrongStreak: 0,
-        lv1Slots: [],           // [{ targetIdx, placedBankIdx, isCorrect, isWrong }]
-        lv1Bank: []             // [{ origIdx, token, used }]
+        lv1Slots: [],
+        lv1Bank: []
     };
 
     const modalAudio = new Audio();
+    let activeAudioUrl = '';
+    let activeAudioCtx = null; // { sent, stage, syncRange, hasPositioned, pendingPlay }
     let modalEl = null;
+    let activeDrag = null;
 
     // -----------------------------------------------------
     // 1. 共用工具與評分引擎
@@ -509,6 +511,13 @@ window.MasteryApp = (function () {
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
+    }
+
+    function formatAudioTime(sec) {
+        if (isNaN(sec) || sec < 0) return '0:00';
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return m + ':' + (s < 10 ? '0' : '') + s;
     }
 
     function buildWordStackHtml(token, isAlt) {
@@ -625,43 +634,132 @@ window.MasteryApp = (function () {
 
         if (pillEl && withBump) {
             pillEl.classList.remove('is-bump');
-            void pillEl.offsetWidth; // 觸發重繪以重播動畫
+            void pillEl.offsetWidth;
             pillEl.classList.add('is-bump');
         }
     }
 
     // -----------------------------------------------------
-    // 2. 音檔控制（播放該段原版 mp3）
+    // 2. 升級版段落音檔控制（精準時間軸 + 未標記自動估算保底）
     // -----------------------------------------------------
+    function computeAudioRange(ctx) {
+        if (!ctx || !ctx.sent) return { start: 0, end: 0, isSynced: false };
+        if (ctx.syncRange) {
+            return { start: ctx.syncRange.start, end: ctx.syncRange.end, isSynced: true };
+        }
+        const dur = modalAudio.duration;
+        if (!dur || isNaN(dur)) return { start: 0, end: 0, isSynced: false };
+
+        // 未標記時間軸時：依音節比例估算起點，往前多留 0.6 秒緩衝，且不強行截斷結尾
+        const rawStart = (ctx.sent.estStartRatio || 0) * dur;
+        const start = ctx.sent.paraSentIndex > 1 ? Math.max(0, rawStart - 0.6) : 0;
+        const end = (ctx.sent.estEndRatio || 1) * dur;
+        return { start: start, end: end, isSynced: false };
+    }
+
+    function refreshAudioUI() {
+        if (!activeAudioCtx || !activeAudioCtx.stage) return;
+        const stage = activeAudioCtx.stage;
+        const dur = modalAudio.duration;
+        const cur = modalAudio.currentTime || 0;
+
+        const fillEl = stage.querySelector('#m-audio-fill');
+        const rangeEl = stage.querySelector('#m-audio-range');
+        const timeEl = stage.querySelector('#m-audio-time');
+        const playBtn = stage.querySelector('#m-play-audio');
+
+        if (playBtn) {
+            const isPlaying = !modalAudio.paused;
+            playBtn.classList.toggle('playing', isPlaying);
+            playBtn.innerHTML = isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play"></i>';
+        }
+
+        if (dur && !isNaN(dur)) {
+            if (fillEl) fillEl.style.width = Math.min(100, (cur / dur) * 100) + '%';
+            if (timeEl) timeEl.textContent = formatAudioTime(cur) + ' / ' + formatAudioTime(dur);
+
+            if (rangeEl) {
+                const range = computeAudioRange(activeAudioCtx);
+                const leftPct = Math.max(0, Math.min(100, (range.start / dur) * 100));
+                const rightPct = Math.max(leftPct + 2, Math.min(100, (range.end / dur) * 100));
+                rangeEl.style.left = leftPct + '%';
+                rangeEl.style.width = (rightPct - leftPct) + '%';
+            }
+        }
+    }
+
     function stopModalAudio() {
         modalAudio.pause();
-        modalAudio.currentTime = 0;
-        const btn = modalEl ? modalEl.querySelector('.m-audio-btn') : null;
-        if (btn) {
-            btn.classList.remove('playing');
-            btn.innerHTML = '<i class="fas fa-play"></i>';
+        if (activeAudioCtx) {
+            activeAudioCtx.pendingPlay = false;
+            refreshAudioUI();
         }
     }
 
-    function toggleModalAudio(src, btnEl) {
-        if (!src) return;
-        if (modalAudio.src === src && !modalAudio.paused) {
-            modalAudio.pause();
-            btnEl.classList.remove('playing');
-            btnEl.innerHTML = '<i class="fas fa-play"></i>';
+    function startSentencePlayback(forceJumpToStart) {
+        if (!activeAudioCtx || !activeAudioCtx.sent || !activeAudioCtx.sent.audioSrc) return;
+        const ctx = activeAudioCtx;
+
+        if (!modalAudio.duration || isNaN(modalAudio.duration)) {
+            ctx.pendingPlay = true;
+            modalAudio.load();
             return;
         }
-        if (modalAudio.src !== src) {
-            modalAudio.src = src;
+
+        const range = computeAudioRange(ctx);
+        if (
+            forceJumpToStart ||
+            !ctx.hasPositioned ||
+            (range.isSynced && (modalAudio.currentTime < range.start - 0.1 || modalAudio.currentTime >= range.end - 0.1))
+        ) {
+            modalAudio.currentTime = range.start;
+            ctx.hasPositioned = true;
         }
-        modalAudio.currentTime = 0;
+
+        modalAudio.playbackRate = state.audioSlow ? 0.8 : 1.0;
         modalAudio.play().catch(function () {});
-        btnEl.classList.add('playing');
-        btnEl.innerHTML = '<i class="fas fa-pause"></i>';
+        refreshAudioUI();
     }
 
+    function toggleModalAudio() {
+        if (!activeAudioCtx || !activeAudioCtx.sent || !activeAudioCtx.sent.audioSrc) return;
+        if (!modalAudio.paused) {
+            modalAudio.pause();
+            refreshAudioUI();
+        } else {
+            startSentencePlayback(false);
+        }
+    }
+
+    modalAudio.addEventListener('loadedmetadata', function () {
+        if (!activeAudioCtx) return;
+        if (!activeAudioCtx.hasPositioned) {
+            const range = computeAudioRange(activeAudioCtx);
+            modalAudio.currentTime = range.start;
+            activeAudioCtx.hasPositioned = true;
+        }
+        refreshAudioUI();
+        if (activeAudioCtx.pendingPlay) {
+            activeAudioCtx.pendingPlay = false;
+            startSentencePlayback(true);
+        }
+    });
+
+    modalAudio.addEventListener('timeupdate', function () {
+        if (!activeAudioCtx) return;
+        const range = computeAudioRange(activeAudioCtx);
+        if (range.isSynced && !modalAudio.paused && modalAudio.currentTime >= range.end) {
+            modalAudio.pause();
+            modalAudio.currentTime = range.end;
+        }
+        refreshAudioUI();
+    });
+
     modalAudio.addEventListener('ended', function () {
-        stopModalAudio();
+        if (activeAudioCtx) {
+            activeAudioCtx.hasPositioned = false;
+            refreshAudioUI();
+        }
     });
 
     // -----------------------------------------------------
@@ -717,7 +815,6 @@ window.MasteryApp = (function () {
             '</div>';
 
         document.body.appendChild(modalEl);
-
         modalEl.querySelector('#m-close-btn').addEventListener('click', closeModal);
         return modalEl;
     }
@@ -742,7 +839,6 @@ window.MasteryApp = (function () {
                 : '';
 
             btn.innerHTML = icon + ' ' + LEVEL_META[lv].name + scoreTag;
-
             btn.addEventListener('click', function () {
                 switchLevel(lv);
             });
@@ -751,7 +847,7 @@ window.MasteryApp = (function () {
     }
 
     // -----------------------------------------------------
-    // 5. 開啟 / 關閉 / 切換關卡流程
+    // 5. 開啟 / 關閉 / 切換關卡與升級版狀態列
     // -----------------------------------------------------
     async function openLesson(lessonId) {
         if (typeof window.stopAllAudio === 'function') {
@@ -783,8 +879,27 @@ window.MasteryApp = (function () {
         switchLevel(1);
     }
 
+    function cleanupActiveDrag() {
+        if (!activeDrag) return;
+        window.removeEventListener('pointermove', handleDragMove);
+        window.removeEventListener('pointerup', handleDragEnd);
+        window.removeEventListener('pointercancel', handleDragEnd);
+        if (activeDrag.ghostEl && activeDrag.ghostEl.parentNode) {
+            activeDrag.ghostEl.parentNode.removeChild(activeDrag.ghostEl);
+        }
+        if (activeDrag.sourceEl) {
+            activeDrag.sourceEl.classList.remove('is-dragging-source');
+        }
+        if (activeDrag.currentTargetEl) {
+            activeDrag.currentTargetEl.classList.remove('is-drop-target');
+        }
+        activeDrag = null;
+    }
+
     function closeModal() {
+        cleanupActiveDrag();
         stopModalAudio();
+        activeAudioCtx = null;
         if (modalEl) {
             modalEl.classList.remove('is-open');
         }
@@ -792,6 +907,7 @@ window.MasteryApp = (function () {
     }
 
     function switchLevel(lv) {
+        cleanupActiveDrag();
         stopModalAudio();
         state.currentLevel = lv;
         state.queue = state.lessonData.sentences.map(function (_, idx) { return idx; });
@@ -813,14 +929,35 @@ window.MasteryApp = (function () {
         const pct = uniqueTotal > 0 ? Math.round((doneCount / uniqueTotal) * 100) : 0;
         const liveScore = getTotalLessonScore();
 
-        let audioHtml = '';
+        let audioBarHtml = '';
         if (sent && sent.audioSrc) {
-            audioHtml =
-                '<div class="m-mini-audio">' +
-                    '<button type="button" class="m-audio-btn" id="m-play-audio" title="聽本段原音">' +
-                        '<i class="fas fa-play"></i>' +
-                    '</button>' +
-                    '<span>第 ' + sent.paraNum + ' 段原音</span>' +
+            const syncRange = window.MasteryCore.getAudioSyncRange(state.lessonData.lessonId, sent.id);
+            const isSynced = !!syncRange;
+            const partInfo = sent.paraSentTotal > 1
+                ? '第 ' + sent.paraNum + ' 段（第 ' + sent.paraSentIndex + '/' + sent.paraSentTotal + ' 句）'
+                : '第 ' + sent.paraNum + ' 段';
+            const modeTag = isSynced ? partInfo + ' · 精準區段' : partInfo + ' · 黃區為約略位置';
+
+            audioBarHtml =
+                '<div class="m-audio-bar">' +
+                    '<div class="m-audio-controls">' +
+                        '<button type="button" class="m-audio-btn" id="m-play-audio" title="播放／暫停本句">' +
+                            '<i class="fas fa-play"></i>' +
+                        '</button>' +
+                        '<button type="button" class="m-audio-sm-btn" id="m-audio-jump" title="跳回本句開頭重播">' +
+                            '<i class="fas fa-step-backward"></i> 回本句' +
+                        '</button>' +
+                        '<button type="button" class="m-audio-sm-btn" id="m-audio-rew" title="倒轉 3 秒">-3s</button>' +
+                        '<button type="button" class="m-audio-sm-btn' + (state.audioSlow ? ' is-active' : '') + '" id="m-audio-speed" title="切換 0.8 倍慢速">0.8x</button>' +
+                    '</div>' +
+                    '<div class="m-audio-track-wrap">' +
+                        '<div class="m-audio-track" id="m-audio-track" title="點擊進度條可自由跳轉">' +
+                            '<div class="m-audio-range' + (isSynced ? ' is-synced' : '') + '" id="m-audio-range"></div>' +
+                            '<div class="m-audio-fill" id="m-audio-fill"></div>' +
+                        '</div>' +
+                        '<span class="m-audio-time" id="m-audio-time">0:00 / 0:00</span>' +
+                    '</div>' +
+                    '<span class="m-audio-tag' + (isSynced ? ' is-synced' : '') + '">' + modeTag + '</span>' +
                 '</div>';
         }
 
@@ -837,28 +974,89 @@ window.MasteryApp = (function () {
                     '<i class="fas fa-star"></i>' +
                     '<span>總課文評分：<strong id="m-total-score-val">' + liveScore + '</strong> / 100</span>' +
                 '</div>' +
-                audioHtml +
-            '</div>'
+            '</div>' +
+            audioBarHtml
         );
     }
 
     function bindStatusBarAudio(stage, sent) {
-        const btn = stage.querySelector('#m-play-audio');
-        if (btn && sent && sent.audioSrc) {
-            btn.addEventListener('click', function () {
-                toggleModalAudio(sent.audioSrc, btn);
+        if (!sent || !sent.audioSrc) {
+            activeAudioCtx = null;
+            return;
+        }
+
+        const syncRange = window.MasteryCore.getAudioSyncRange(state.lessonData.lessonId, sent.id);
+        activeAudioCtx = {
+            sent: sent,
+            stage: stage,
+            syncRange: syncRange,
+            hasPositioned: false,
+            pendingPlay: false
+        };
+
+        if (activeAudioUrl !== sent.audioSrc) {
+            modalAudio.pause();
+            modalAudio.src = sent.audioSrc;
+            modalAudio.preload = 'metadata';
+            activeAudioUrl = sent.audioSrc;
+        } else if (modalAudio.duration && !isNaN(modalAudio.duration)) {
+            modalAudio.pause();
+            const range = computeAudioRange(activeAudioCtx);
+            modalAudio.currentTime = range.start;
+            activeAudioCtx.hasPositioned = true;
+            refreshAudioUI();
+        }
+
+        const playBtn = stage.querySelector('#m-play-audio');
+        const jumpBtn = stage.querySelector('#m-audio-jump');
+        const rewBtn = stage.querySelector('#m-audio-rew');
+        const speedBtn = stage.querySelector('#m-audio-speed');
+        const trackEl = stage.querySelector('#m-audio-track');
+
+        if (playBtn) {
+            playBtn.addEventListener('click', toggleModalAudio);
+        }
+        if (jumpBtn) {
+            jumpBtn.addEventListener('click', function () {
+                startSentencePlayback(true);
+            });
+        }
+        if (rewBtn) {
+            rewBtn.addEventListener('click', function () {
+                if (!modalAudio.duration || isNaN(modalAudio.duration)) return;
+                modalAudio.currentTime = Math.max(0, modalAudio.currentTime - 3);
+                activeAudioCtx.hasPositioned = true;
+                refreshAudioUI();
+            });
+        }
+        if (speedBtn) {
+            speedBtn.addEventListener('click', function () {
+                state.audioSlow = !state.audioSlow;
+                modalAudio.playbackRate = state.audioSlow ? 0.8 : 1.0;
+                speedBtn.classList.toggle('is-active', state.audioSlow);
+            });
+        }
+        if (trackEl) {
+            trackEl.addEventListener('pointerdown', function (e) {
+                if (!modalAudio.duration || isNaN(modalAudio.duration)) return;
+                const rect = trackEl.getBoundingClientRect();
+                const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                modalAudio.currentTime = ratio * modalAudio.duration;
+                activeAudioCtx.hasPositioned = true;
+                refreshAudioUI();
             });
         }
     }
 
     function renderCurrent() {
+        cleanupActiveDrag();
         stopModalAudio();
         const stage = modalEl.querySelector('#m-stage');
         state.sentencePassed = false;
         state.peekedThisSentence = false;
 
-        // 若本關所有句子都已完成，進入通關結算
         if (state.queuePos >= state.queue.length) {
+            activeAudioCtx = null;
             state.completedLevels[state.currentLevel] = true;
             state.levelScores[state.currentLevel] = getTotalLessonScore();
             renderLevelTabs();
@@ -894,7 +1092,7 @@ window.MasteryApp = (function () {
     }
 
     // -----------------------------------------------------
-    // 6. Lv.1 詞塊重組（純羅馬字出題、答對鎖定並顯示漢字＋評分）
+    // 6. Lv.1 詞塊重組（拖曳＋點擊雙模式、純羅馬字、前句脈絡）
     // -----------------------------------------------------
     function buildTailoOnlyHtml(token, isAlt) {
         const classes = ['m-word-stack', 'm-tl-only'];
@@ -904,6 +1102,25 @@ window.MasteryApp = (function () {
             '<span class="' + classes.join(' ') + '">' +
                 '<span class="m-tl">' + escapeHtml(token.tl) + '</span>' +
             '</span>'
+        );
+    }
+
+    function buildLv1PrevContextHtml(sent) {
+        if (!sent || sent.paraSentTotal <= 1) return '';
+        if (sent.prevSentence) {
+            return (
+                '<div class="m-prev-context">' +
+                    '<span class="m-prev-tag">第 ' + sent.paraNum + ' 段 第 ' + sent.paraSentIndex + '/' + sent.paraSentTotal + ' 句 · 上一句</span>' +
+                    '<span class="m-prev-text">' + escapeHtml(sent.prevSentence.han) + '</span>' +
+                    '<span class="m-prev-tl">（' + escapeHtml(sent.prevSentence.tl) + '）</span>' +
+                '</div>'
+            );
+        }
+        return (
+            '<div class="m-prev-context">' +
+                '<span class="m-prev-tag">第 ' + sent.paraNum + ' 段 第 1/' + sent.paraSentTotal + ' 句</span>' +
+                '<span class="m-prev-text">這是本段第 1 句，音檔從開頭播就是這一句喔！</span>' +
+            '</div>'
         );
     }
 
@@ -926,6 +1143,160 @@ window.MasteryApp = (function () {
         });
     }
 
+    function startLv1PointerInteraction(e, opts) {
+        if (state.sentencePassed) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        cleanupActiveDrag();
+
+        activeDrag = {
+            sourceType: opts.sourceType, // 'bank' | 'slot'
+            bankIdx: opts.bankIdx,
+            slotIdx: opts.slotIdx,
+            token: opts.token,
+            sourceEl: opts.sourceEl,
+            stage: opts.stage,
+            sent: opts.sent,
+            startX: e.clientX,
+            startY: e.clientY,
+            isDragging: false,
+            ghostEl: null,
+            currentTargetEl: null
+        };
+
+        window.addEventListener('pointermove', handleDragMove, { passive: false });
+        window.addEventListener('pointerup', handleDragEnd);
+        window.addEventListener('pointercancel', handleDragEnd);
+    }
+
+    function findDropTarget(x, y, sourceType) {
+        const el = document.elementFromPoint(x, y);
+        if (!el) return null;
+        const slotEl = el.closest('.m-slot:not(.is-correct)');
+        if (slotEl) return slotEl;
+        if (sourceType === 'slot') {
+            const bankEl = el.closest('.m-word-bank');
+            if (bankEl) return bankEl;
+        }
+        return null;
+    }
+
+    function handleDragMove(e) {
+        if (!activeDrag) return;
+        const dx = e.clientX - activeDrag.startX;
+        const dy = e.clientY - activeDrag.startY;
+
+        if (!activeDrag.isDragging && Math.hypot(dx, dy) >= 8) {
+            activeDrag.isDragging = true;
+            if (activeDrag.sourceEl) {
+                activeDrag.sourceEl.classList.add('is-dragging-source');
+            }
+            const ghost = document.createElement('div');
+            ghost.className = 'm-drag-ghost';
+            ghost.textContent = activeDrag.token.tl;
+            document.body.appendChild(ghost);
+            activeDrag.ghostEl = ghost;
+        }
+
+        if (activeDrag.isDragging) {
+            e.preventDefault();
+            activeDrag.ghostEl.style.left = e.clientX + 'px';
+            activeDrag.ghostEl.style.top = e.clientY + 'px';
+
+            const target = findDropTarget(e.clientX, e.clientY, activeDrag.sourceType);
+            if (activeDrag.currentTargetEl !== target) {
+                if (activeDrag.currentTargetEl) {
+                    activeDrag.currentTargetEl.classList.remove('is-drop-target');
+                }
+                if (target) {
+                    target.classList.add('is-drop-target');
+                }
+                activeDrag.currentTargetEl = target;
+            }
+        }
+    }
+
+    function handleDragEnd(e) {
+        if (!activeDrag) return;
+        const drag = activeDrag;
+        const isCancel = e.type === 'pointercancel';
+        cleanupActiveDrag();
+        if (isCancel) return;
+
+        const feedback = drag.stage.querySelector('#m-feedback');
+        let changed = false;
+
+        if (!drag.isDragging) {
+            // --- 短點模式：保留原本一鍵自動填入／一鍵卸下 ---
+            if (drag.sourceType === 'bank') {
+                const emptyIdx = state.lv1Slots.findIndex(function (s) {
+                    return s.placedBankIdx === null;
+                });
+                if (emptyIdx !== -1) {
+                    state.lv1Bank[drag.bankIdx].used = true;
+                    state.lv1Slots[emptyIdx].placedBankIdx = drag.bankIdx;
+                    state.lv1Slots[emptyIdx].isWrong = false;
+                    changed = true;
+                }
+            } else if (drag.sourceType === 'slot') {
+                const slotObj = state.lv1Slots[drag.slotIdx];
+                if (slotObj && slotObj.placedBankIdx !== null && !slotObj.isCorrect) {
+                    state.lv1Bank[slotObj.placedBankIdx].used = false;
+                    slotObj.placedBankIdx = null;
+                    slotObj.isWrong = false;
+                    changed = true;
+                }
+            }
+        } else {
+            // --- 拖曳模式：任意指定位置、對調、或拖離卸下 ---
+            const el = document.elementFromPoint(e.clientX, e.clientY);
+            const targetSlotEl = el ? el.closest('.m-slot:not(.is-correct)') : null;
+            const inAnswerZone = el ? !!el.closest('.m-answer-zone') : false;
+
+            if (targetSlotEl) {
+                const targetSlotIdx = Number(targetSlotEl.dataset.slotIdx);
+                const targetSlot = state.lv1Slots[targetSlotIdx];
+
+                if (drag.sourceType === 'bank') {
+                    // 若目標格已有舊詞卡，自動退回下方詞卡區
+                    if (targetSlot.placedBankIdx !== null) {
+                        state.lv1Bank[targetSlot.placedBankIdx].used = false;
+                    }
+                    state.lv1Bank[drag.bankIdx].used = true;
+                    targetSlot.placedBankIdx = drag.bankIdx;
+                    targetSlot.isWrong = false;
+                    changed = true;
+                } else if (drag.sourceType === 'slot' && targetSlotIdx !== drag.slotIdx) {
+                    // 兩格直接對調位置
+                    const fromSlot = state.lv1Slots[drag.slotIdx];
+                    const tempBankIdx = targetSlot.placedBankIdx;
+                    targetSlot.placedBankIdx = fromSlot.placedBankIdx;
+                    fromSlot.placedBankIdx = tempBankIdx;
+                    targetSlot.isWrong = false;
+                    fromSlot.isWrong = false;
+                    changed = true;
+                }
+            } else if (drag.sourceType === 'slot' && !inAnswerZone) {
+                // 從上方作答區拖到外面或下方詞卡區 -> 卸下歸位
+                const fromSlot = state.lv1Slots[drag.slotIdx];
+                if (fromSlot && fromSlot.placedBankIdx !== null && !fromSlot.isCorrect) {
+                    state.lv1Bank[fromSlot.placedBankIdx].used = false;
+                    fromSlot.placedBankIdx = null;
+                    fromSlot.isWrong = false;
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed) {
+            if (feedback) {
+                feedback.className = 'm-feedback';
+                feedback.textContent = '';
+            }
+            drawLv1Board(drag.stage, drag.sent);
+        }
+    }
+
     function renderLv1(stage, sent, keepState) {
         if (!keepState) {
             initLv1Sentence(sent);
@@ -936,6 +1307,7 @@ window.MasteryApp = (function () {
             '<div class="m-instruction">' +
                 '<span><i class="fas fa-hand-pointer"></i> ' + LEVEL_META[1].desc + '</span>' +
             '</div>' +
+            buildLv1PrevContextHtml(sent) +
             '<div class="m-answer-zone" id="m-lv1-zone"></div>' +
             '<div class="m-word-bank" id="m-lv1-bank"></div>' +
             '<div class="m-feedback" id="m-feedback"></div>' +
@@ -984,13 +1356,16 @@ window.MasteryApp = (function () {
                     slotEl.classList.add('is-filled');
                     if (slotObj.isWrong) slotEl.classList.add('is-wrong');
                     slotEl.innerHTML = buildTailoOnlyHtml(bankItem.token, mySlotIdx % 2 === 1);
-                    slotEl.addEventListener('click', function () {
-                        bankItem.used = false;
-                        slotObj.placedBankIdx = null;
-                        slotObj.isWrong = false;
-                        feedback.className = 'm-feedback';
-                        feedback.textContent = '';
-                        drawLv1Board(stage, sent);
+                    slotEl.addEventListener('pointerdown', function (e) {
+                        startLv1PointerInteraction(e, {
+                            sourceType: 'slot',
+                            slotIdx: mySlotIdx,
+                            bankIdx: slotObj.placedBankIdx,
+                            token: bankItem.token,
+                            sourceEl: slotEl,
+                            stage: stage,
+                            sent: sent
+                        });
                     });
                 }
             } else if (mySlotIdx === nextEmptySlotIdx && !state.sentencePassed) {
@@ -1011,17 +1386,16 @@ window.MasteryApp = (function () {
             chip.innerHTML = '<span class="m-tl">' + escapeHtml(item.token.tl) + '</span>';
 
             if (!item.used && !state.sentencePassed) {
-                chip.addEventListener('click', function () {
-                    const emptyIdx = state.lv1Slots.findIndex(function (s) {
-                        return s.placedBankIdx === null;
+                chip.addEventListener('pointerdown', function (e) {
+                    startLv1PointerInteraction(e, {
+                        sourceType: 'bank',
+                        bankIdx: bIdx,
+                        slotIdx: null,
+                        token: item.token,
+                        sourceEl: chip,
+                        stage: stage,
+                        sent: sent
                     });
-                    if (emptyIdx === -1) return;
-                    item.used = true;
-                    state.lv1Slots[emptyIdx].placedBankIdx = bIdx;
-                    state.lv1Slots[emptyIdx].isWrong = false;
-                    feedback.className = 'm-feedback';
-                    feedback.textContent = '';
-                    drawLv1Board(stage, sent);
                 });
             }
             bank.appendChild(chip);
@@ -1120,7 +1494,7 @@ window.MasteryApp = (function () {
                 }, 900);
             } else {
                 feedback.className = 'm-feedback err';
-                feedback.textContent = '答對的詞塊已顯示漢字並鎖定！還有 ' + wrongCount + ' 個紅框位置不對，點選即可退回調整。';
+                feedback.textContent = '答對的詞塊已顯示漢字並鎖定！還有 ' + wrongCount + ' 個紅框位置不對，可點擊退回或直接拖曳對調。';
             }
         }
     }
