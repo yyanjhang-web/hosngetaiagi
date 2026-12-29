@@ -1060,107 +1060,157 @@
             });
         }
 
-        /* --- 音訊播放控制邏輯 --- */
-        let currentlyPlaying = null;
+/* --- 音訊播放控制邏輯（iPad 專用單一共享播放器版） --- */
+        const mainAudio = new Audio();
+        mainAudio.preload = 'none';
+        mainAudio.playsInline = true;
+        let activePlayer = null;
+        let activeSrc = '';
 
         document.addEventListener('DOMContentLoaded', function() {
-            const players = document.querySelectorAll('.audio-player');
-            players.forEach(player => {
-                const audio = player.querySelector('audio');
-                const src = player.getAttribute('data-src');
-                audio.src = src;
-            });
-            
-            // 預設觸發第一課的資料讀取與變色
+            // 不再於開頁時一次載入 38 個音檔，改為點擊哪段才載入哪段，徹底避開 iPad 連線上限
             loadVocabForLesson('B1L1');
         });
 
         function formatTime(seconds) {
-            if (isNaN(seconds)) return "0:00";
+            if (isNaN(seconds) || !isFinite(seconds)) return "0:00";
             const m = Math.floor(seconds / 60);
             const s = Math.floor(seconds % 60);
             return m + ':' + (s < 10 ? '0' : '') + s;
         }
 
-        function setDuration(audio) {
-            const player = audio.closest('.audio-player');
-            const durationDisplay = player.querySelector('.duration');
-            durationDisplay.textContent = formatTime(audio.duration);
-        }
-
-        function updateProgress(audio) {
-            const player = audio.closest('.audio-player');
-            const progressBar = player.querySelector('.progress-bar');
-            const currentTimeDisplay = player.querySelector('.current-time');
-            
-            if (audio.duration) {
-                const progressPercent = (audio.currentTime / audio.duration) * 100;
-                progressBar.style.width = progressPercent + '%';
-                currentTimeDisplay.textContent = formatTime(audio.currentTime);
-            }
-        }
-
-        function seekAudio(event, container) {
-            const player = container.closest('.audio-player');
-            const audio = player.querySelector('audio');
-            const percent = event.offsetX / container.offsetWidth;
-            if (audio.duration) {
-                audio.currentTime = percent * audio.duration;
-            }
-        }
-
-        function audioEnded(audio) {
-            const player = audio.closest('.audio-player');
+        function setPlayerIcon(player, iconClass) {
+            if (!player) return;
             const icon = player.querySelector('.play-pause-btn i');
-            icon.className = 'fas fa-play';
-            currentlyPlaying = null;
+            if (icon) icon.className = iconClass;
         }
+
+        function resetPlayerUI(player) {
+            if (!player) return;
+            setPlayerIcon(player, 'fas fa-play');
+            const bar = player.querySelector('.progress-bar');
+            const cur = player.querySelector('.current-time');
+            if (bar) bar.style.width = '0%';
+            if (cur) cur.textContent = '0:00';
+        }
+
+        mainAudio.addEventListener('loadedmetadata', function() {
+            if (!activePlayer) return;
+            const durationDisplay = activePlayer.querySelector('.duration');
+            if (durationDisplay) {
+                durationDisplay.textContent = formatTime(mainAudio.duration);
+            }
+        });
+
+        mainAudio.addEventListener('timeupdate', function() {
+            if (!activePlayer || !mainAudio.duration) return;
+            const progressBar = activePlayer.querySelector('.progress-bar');
+            const currentTimeDisplay = activePlayer.querySelector('.current-time');
+            const progressPercent = (mainAudio.currentTime / mainAudio.duration) * 100;
+            if (progressBar) progressBar.style.width = progressPercent + '%';
+            if (currentTimeDisplay) currentTimeDisplay.textContent = formatTime(mainAudio.currentTime);
+        });
+
+        mainAudio.addEventListener('waiting', function() {
+            if (activePlayer && !mainAudio.paused) {
+                setPlayerIcon(activePlayer, 'fas fa-spinner fa-spin');
+            }
+        });
+
+        mainAudio.addEventListener('playing', function() {
+            setPlayerIcon(activePlayer, 'fas fa-pause');
+        });
+
+        mainAudio.addEventListener('pause', function() {
+            setPlayerIcon(activePlayer, 'fas fa-play');
+        });
+
+        mainAudio.addEventListener('ended', function() {
+            setPlayerIcon(activePlayer, 'fas fa-play');
+        });
+
+        mainAudio.addEventListener('error', function() {
+            setPlayerIcon(activePlayer, 'fas fa-play');
+            console.error('音檔載入失敗：', activeSrc);
+        });
+
+        // 保留 HTML 內嵌屬性對應的函式名稱，避免報錯
+        function setDuration() {}
+        function updateProgress() {}
+        function audioEnded() {}
 
         function stopAllAudio() {
-            const allAudios = document.querySelectorAll('audio');
-            allAudios.forEach(a => {
-                a.pause();
-                a.currentTime = 0;
-                const p = a.closest('.audio-player');
-                if(p) {
-                    p.querySelector('.play-pause-btn i').className = 'fas fa-play';
-                }
-            });
-            currentlyPlaying = null;
+            mainAudio.pause();
+            if (mainAudio.readyState > 0) {
+                try { mainAudio.currentTime = 0; } catch (e) {}
+            }
+            if (activePlayer) {
+                resetPlayerUI(activePlayer);
+                activePlayer = null;
+            }
+            activeSrc = '';
         }
 
         function togglePlay(btn) {
             const player = btn.closest('.audio-player');
-            const audio = player.querySelector('audio');
-            const icon = btn.querySelector('i');
+            const src = player.getAttribute('data-src');
+            if (!src) return;
 
-            if (audio.paused) {
-                if (currentlyPlaying && currentlyPlaying !== audio) {
-                    currentlyPlaying.pause();
-                    currentlyPlaying.closest('.audio-player').querySelector('.play-pause-btn i').className = 'fas fa-play';
+            // 點擊目前同一個播放器（且無錯誤）
+            if (activePlayer === player && activeSrc === src && !mainAudio.error) {
+                if (mainAudio.paused) {
+                    setPlayerIcon(player, 'fas fa-spinner fa-spin');
+                    const p = mainAudio.play();
+                    if (p && typeof p.catch === 'function') {
+                        p.catch(function(err) {
+                            console.warn('播放被阻擋或中斷：', err);
+                            setPlayerIcon(player, 'fas fa-play');
+                        });
+                    }
+                } else {
+                    mainAudio.pause();
                 }
-                audio.play();
-                icon.className = 'fas fa-pause';
-                currentlyPlaying = audio;
-            } else {
-                audio.pause();
-                icon.className = 'fas fa-play';
-                currentlyPlaying = null;
+                return;
+            }
+
+            // 切換到新段落：重置舊播放器 UI，直接同步載入並播放（符合 iPad 手勢規範）
+            if (activePlayer && activePlayer !== player) {
+                resetPlayerUI(activePlayer);
+            }
+
+            activePlayer = player;
+            activeSrc = src;
+            setPlayerIcon(player, 'fas fa-spinner fa-spin');
+
+            mainAudio.pause();
+            mainAudio.src = src;
+
+            const playPromise = mainAudio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(function(err) {
+                    console.warn('切換音檔播放失敗：', err);
+                    setPlayerIcon(player, 'fas fa-play');
+                });
             }
         }
 
         function stopAudio(btn) {
             const player = btn.closest('.audio-player');
-            const audio = player.querySelector('audio');
-            const playIcon = player.querySelector('.play-pause-btn i');
-            
-            audio.pause();
-            audio.currentTime = 0; 
-            playIcon.className = 'fas fa-play'; 
-            
-            if (currentlyPlaying === audio) {
-                currentlyPlaying = null;
+            if (activePlayer === player) {
+                mainAudio.pause();
+                if (mainAudio.readyState > 0) {
+                    try { mainAudio.currentTime = 0; } catch (e) {}
+                }
             }
+            resetPlayerUI(player);
+        }
+
+        function seekAudio(event, container) {
+            const player = container.closest('.audio-player');
+            if (activePlayer !== player || !mainAudio.duration || isNaN(mainAudio.duration)) return;
+            const rect = container.getBoundingClientRect();
+            const percent = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+            mainAudio.currentTime = percent * mainAudio.duration;
         }
     </script>
     <script src="mastery.js"></script>
