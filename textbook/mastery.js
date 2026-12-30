@@ -1012,9 +1012,14 @@ window.MasteryApp = (function () {
                     '<span class="m-header-badge" id="m-lesson-badge"></span>' +
                     '<span id="m-lesson-title"></span>' +
                 '</div>' +
-                '<button type="button" class="m-close-btn" id="m-close-btn">' +
-                    '<i class="fas fa-times"></i> 返回課文' +
-                '</button>' +
+                '<div class="m-header-actions">' +
+                    '<button type="button" class="m-upload-btn" id="m-open-upload-btn">' +
+                        '<i class="fas fa-cloud-upload-alt"></i> 上傳成績' +
+                    '</button>' +
+                    '<button type="button" class="m-close-btn" id="m-close-btn">' +
+                        '<i class="fas fa-times"></i> 返回課文' +
+                    '</button>' +
+                '</div>' +
             '</div>' +
             '<div class="m-level-tabs" id="m-level-tabs"></div>' +
             '<div class="m-input-notice">輸入羅馬字時，請一律長按🌐切換為英文輸入法(不要使用注音或台語輸入法)</div>' +
