@@ -1029,6 +1029,11 @@ window.MasteryApp = (function () {
 
         document.body.appendChild(modalEl);
         modalEl.querySelector('#m-close-btn').addEventListener('click', closeModal);
+        modalEl.querySelector('#m-open-upload-btn').addEventListener('click', function () {
+            if (window.MasteryUpload && window.MasteryUpload.open) {
+                window.MasteryUpload.open();
+            }
+        });
         return modalEl;
     }
 
