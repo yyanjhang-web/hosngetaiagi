@@ -1501,3 +1501,163 @@
     font-size: 13px;
     box-sizing: border-box;
 }
+/* =========================================================
+   學生端「上傳成績」按鈕與彈出表單樣式
+   ========================================================= */
+.m-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.m-upload-btn {
+    background-color: #10b981;
+    color: #ffffff;
+    border: 1px solid #34d399;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+.m-upload-btn:hover {
+    background-color: #059669;
+}
+
+.m-upload-btn:active {
+    transform: scale(0.96);
+}
+
+#m-upload-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2500;
+    background-color: rgba(15, 23, 42, 0.65);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    font-family: tauhu-oo, "Microsoft JhengHei", sans-serif;
+}
+
+#m-upload-overlay.is-open {
+    display: flex;
+}
+
+.m-upload-card {
+    width: 100%;
+    max-width: 430px;
+    background-color: #ffffff;
+    border-radius: 16px;
+    padding: 22px 24px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28);
+    box-sizing: border-box;
+    line-height: 1.5;
+}
+
+.m-upload-title {
+    font-size: 21px;
+    font-weight: bold;
+    color: #1e293b;
+    margin: 0 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.m-upload-summary {
+    background-color: #eff6ff;
+    border: 1.5px solid #93c5fd;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    color: #1e3a8a;
+}
+
+.m-upload-summary strong {
+    font-size: 18px;
+    color: #1d4ed8;
+}
+
+.m-upload-field {
+    margin-bottom: 12px;
+}
+
+.m-upload-field label {
+    display: block;
+    font-size: 14px;
+    font-weight: bold;
+    color: #334155;
+    margin-bottom: 4px;
+}
+
+.m-upload-field input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 2px solid #cbd5e1;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 16px;
+    box-sizing: border-box;
+    outline: none;
+}
+
+.m-upload-field input:focus {
+    border-color: #2563eb;
+}
+
+.m-upload-row-2 {
+    display: flex;
+    gap: 10px;
+}
+
+.m-upload-row-2 .m-upload-field {
+    flex: 1;
+}
+
+.m-upload-msg {
+    min-height: 22px;
+    font-size: 14px;
+    font-weight: bold;
+    text-align: center;
+    margin: 8px 0 12px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    display: none;
+}
+
+.m-upload-msg.is-show {
+    display: block;
+}
+
+.m-upload-msg.is-err {
+    background-color: #fef2f2;
+    color: #b91c1c;
+}
+
+.m-upload-msg.is-ok {
+    background-color: #ecfdf5;
+    color: #047857;
+}
+
+.m-upload-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+@media (max-width: 768px) {
+    .m-upload-btn,
+    .m-close-btn {
+        padding: 6px 10px;
+        font-size: 13px;
+    }
+}
