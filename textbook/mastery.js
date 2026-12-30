@@ -2772,3 +2772,228 @@ if (document.readyState === 'loading') {
         buildSyncPanel();
     }
 })();
+/* =========================================================
+   學生端成績上傳模組（PIN 碼驗證＋依班級座號覆蓋更新）
+   ========================================================= */
+window.MasteryUpload = (function () {
+    'use strict';
+
+    const STORAGE_KEY = 'taigi_mastery_student_profile';
+    let overlayEl = null;
+
+    function loadProfile() {
+        try {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function saveProfile(profile) {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+        } catch (e) {}
+    }
+
+    function sanitizePin(raw) {
+        return String(raw || '').trim().toUpperCase().replace(/[.#$\[\]\/\\\s]+/g, '');
+    }
+
+    function makeRecordKey(className, seatNo) {
+        const cleanClass = String(className || '').trim().replace(/[.#$\[\]\/\\\s]+/g, '_');
+        const numSeat = parseInt(seatNo, 10);
+        const cleanSeat = !isNaN(numSeat)
+            ? String(numSeat)
+            : String(seatNo || '').trim().replace(/[.#$\[\]\/\\\s]+/g, '_');
+        return cleanClass + '_' + cleanSeat;
+    }
+
+    function ensureOverlay() {
+        if (overlayEl) return overlayEl;
+
+        overlayEl = document.createElement('div');
+        overlayEl.id = 'm-upload-overlay';
+        overlayEl.innerHTML =
+            '<div class="m-upload-card">' +
+                '<div class="m-upload-title"><i class="fas fa-cloud-upload-alt" style="color:#10b981;"></i> 上傳本關成績</div>' +
+                '<div class="m-upload-summary" id="mu-summary"></div>' +
+                '<div class="m-upload-field">' +
+                    '<label for="mu-pin">課堂 PIN 碼（請輸入老師公告的代碼）</label>' +
+                    '<input type="text" id="mu-pin" placeholder="例如：7031" autocomplete="off">' +
+                '</div>' +
+                '<div class="m-upload-row-2">' +
+                    '<div class="m-upload-field">' +
+                        '<label for="mu-class">班級</label>' +
+                        '<input type="text" id="mu-class" placeholder="例如：703" autocomplete="off">' +
+                    '</div>' +
+                    '<div class="m-upload-field">' +
+                        '<label for="mu-seat">座號</label>' +
+                        '<input type="number" id="mu-seat" min="1" max="99" placeholder="例如：5" inputmode="numeric">' +
+                    '</div>' +
+                '</div>' +
+                '<div class="m-upload-field">' +
+                    '<label for="mu-name">姓名</label>' +
+                    '<input type="text" id="mu-name" placeholder="請輸入真實姓名" autocomplete="off">' +
+                '</div>' +
+                '<div class="m-upload-msg" id="mu-msg"></div>' +
+                '<div class="m-upload-actions">' +
+                    '<button type="button" class="m-btn m-btn-secondary" id="mu-cancel-btn" style="padding:10px 18px;font-size:15px;">取消</button>' +
+                    '<button type="button" class="m-btn m-btn-success" id="mu-submit-btn" style="padding:10px 20px;font-size:15px;"><i class="fas fa-paper-plane"></i> 確認上傳</button>' +
+                '</div>' +
+            '</div>';
+
+        document.body.appendChild(overlayEl);
+
+        overlayEl.querySelector('#mu-cancel-btn').addEventListener('click', close);
+        overlayEl.addEventListener('click', function (e) {
+            if (e.target === overlayEl) close();
+        });
+        overlayEl.querySelector('#mu-submit-btn').addEventListener('click', submitScore);
+
+        return overlayEl;
+    }
+
+    function showMsg(text, isErr) {
+        const msgEl = overlayEl.querySelector('#mu-msg');
+        msgEl.textContent = text;
+        msgEl.className = 'm-upload-msg is-show ' + (isErr ? 'is-err' : 'is-ok');
+    }
+
+    function clearMsg() {
+        const msgEl = overlayEl.querySelector('#mu-msg');
+        msgEl.textContent = '';
+        msgEl.className = 'm-upload-msg';
+    }
+
+    function open() {
+        const app = window.MasteryApp;
+        if (!app || !app.state || !app.state.lessonData) return;
+
+        ensureOverlay();
+        clearMsg();
+
+        const st = app.state;
+        const lv = st.currentLevel || 1;
+        const lvName = (app.LEVEL_META && app.LEVEL_META[lv]) ? app.LEVEL_META[lv].name : ('Lv.' + lv);
+        const score = app.getTotalLessonScore();
+        const doneCount = Object.keys(st.sentenceScores || {}).length;
+        const totalCount = st.lessonData.sentences.length;
+
+        overlayEl.querySelector('#mu-summary').innerHTML =
+            '課別：' + app.escapeHtml(st.lessonData.lessonId + ' ' + st.lessonData.title) +
+            '｜關卡：' + app.escapeHtml(lvName) + '<br>' +
+            '目前進度：已完成 ' + doneCount + ' / ' + totalCount + ' 句｜' +
+            '將上傳分數：<strong>' + score + ' 分</strong>';
+
+        // 自動帶入上次填過的班級、座號、姓名（PIN 碼留空避免誤傳舊場次）
+        const profile = loadProfile();
+        overlayEl.querySelector('#mu-pin').value = '';
+        overlayEl.querySelector('#mu-class').value = profile.className || '';
+        overlayEl.querySelector('#mu-seat').value = profile.seatNo || '';
+        overlayEl.querySelector('#mu-name').value = profile.studentName || '';
+
+        const submitBtn = overlayEl.querySelector('#mu-submit-btn');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> 確認上傳';
+
+        overlayEl.classList.add('is-open');
+        overlayEl.querySelector('#mu-pin').focus();
+    }
+
+    function close() {
+        if (overlayEl) {
+            overlayEl.classList.remove('is-open');
+        }
+    }
+
+    async function submitScore() {
+        if (!window.MasteryDB) {
+            showMsg('尚未連接資料庫，請確認網路連線或聯繫老師。', true);
+            return;
+        }
+
+        const app = window.MasteryApp;
+        const st = app.state;
+        const pin = sanitizePin(overlayEl.querySelector('#mu-pin').value);
+        const className = overlayEl.querySelector('#mu-class').value.trim();
+        const seatNo = overlayEl.querySelector('#mu-seat').value.trim();
+        const studentName = overlayEl.querySelector('#mu-name').value.trim();
+
+        if (!pin) {
+            showMsg('請輸入老師公告的 PIN 碼！', true);
+            overlayEl.querySelector('#mu-pin').focus();
+            return;
+        }
+        if (!className || !seatNo || !studentName) {
+            showMsg('班級、座號、姓名都要填寫完整喔！', true);
+            return;
+        }
+
+        const submitBtn = overlayEl.querySelector('#mu-submit-btn');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 上傳中...';
+        clearMsg();
+
+        try {
+            // 先檢查此 PIN 碼是否存在且開放中
+            const metaSnap = await window.MasteryDB.ref('sessions/' + pin + '/meta').once('value');
+            const meta = metaSnap.val();
+
+            if (!meta) {
+                showMsg('找不到 PIN 碼「' + pin + '」，請檢查是否打錯！', true);
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> 確認上傳';
+                return;
+            }
+            if (meta.open !== true) {
+                showMsg('PIN 碼「' + pin + '」已關閉收件，無法再上傳喔！', true);
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> 確認上傳';
+                return;
+            }
+
+            const lv = st.currentLevel || 1;
+            const lvName = (app.LEVEL_META && app.LEVEL_META[lv]) ? app.LEVEL_META[lv].name : ('Lv.' + lv);
+            const score = app.getTotalLessonScore();
+            const doneCount = Object.keys(st.sentenceScores || {}).length;
+            const totalCount = st.lessonData.sentences.length;
+            const recordKey = makeRecordKey(className, seatNo);
+
+            await window.MasteryDB.ref('sessions/' + pin + '/records/' + recordKey).set({
+                className: className,
+                seatNo: String(parseInt(seatNo, 10) || seatNo),
+                studentName: studentName,
+                lessonId: st.lessonData.lessonId,
+                level: lv,
+                levelName: lvName,
+                score: score,
+                doneCount: doneCount,
+                totalCount: totalCount,
+                updatedAt: Date.now()
+            });
+
+            saveProfile({
+                className: className,
+                seatNo: String(parseInt(seatNo, 10) || seatNo),
+                studentName: studentName
+            });
+
+            showMsg('上傳成功！已登記 ' + className + ' 班 ' + seatNo + ' 號 ' + studentName + '：' + score + ' 分', false);
+            submitBtn.innerHTML = '<i class="fas fa-check"></i> 已上傳';
+            setTimeout(function () {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-redo"></i> 更新分數';
+            }, 1200);
+        } catch (err) {
+            console.error('成績上傳失敗：', err);
+            showMsg('上傳失敗，請檢查平板網路後再試一次。', true);
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> 確認上傳';
+        }
+    }
+
+    return {
+        open: open,
+        close: close
+    };
+})();
