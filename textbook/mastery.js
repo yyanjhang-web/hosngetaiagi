@@ -2799,13 +2799,16 @@ window.MasteryUpload = (function () {
         return String(raw || '').trim().toUpperCase().replace(/[.#$\[\]\/\\\s]+/g, '');
     }
 
-    function makeRecordKey(className, seatNo) {
-        const cleanClass = String(className || '').trim().replace(/[.#$\[\]\/\\\s]+/g, '_');
+    function normalizeSeat(seatNo) {
         const numSeat = parseInt(seatNo, 10);
-        const cleanSeat = !isNaN(numSeat)
+        return !isNaN(numSeat)
             ? String(numSeat)
             : String(seatNo || '').trim().replace(/[.#$\[\]\/\\\s]+/g, '_');
-        return cleanClass + '_' + cleanSeat;
+    }
+
+    function makeRecordKey(className, seatNo) {
+        const cleanClass = String(className || '').trim().replace(/[.#$\[\]\/\\\s]+/g, '_');
+        return cleanClass + '_' + normalizeSeat(seatNo);
     }
 
     function ensureOverlay() {
@@ -2814,26 +2817,38 @@ window.MasteryUpload = (function () {
         overlayEl = document.createElement('div');
         overlayEl.id = 'm-upload-overlay';
         overlayEl.innerHTML =
-            '<div class="m-upload-card">' +
+            '<div class="m-upload-card" style="max-height:90vh;overflow-y:auto;">' +
                 '<div class="m-upload-title"><i class="fas fa-cloud-upload-alt" style="color:#10b981;"></i> 上傳本關成績</div>' +
                 '<div class="m-upload-summary" id="mu-summary"></div>' +
-                '<div class="m-upload-field">' +
-                    '<label for="mu-pin">課堂 PIN 碼（請輸入老師公告的代碼）</label>' +
-                    '<input type="text" id="mu-pin" placeholder="例如：7031" autocomplete="off">' +
-                '</div>' +
                 '<div class="m-upload-row-2">' +
+                    '<div class="m-upload-field">' +
+                        '<label for="mu-pin">課堂 PIN 碼</label>' +
+                        '<input type="text" id="mu-pin" placeholder="例如：7031" autocomplete="off">' +
+                    '</div>' +
                     '<div class="m-upload-field">' +
                         '<label for="mu-class">班級</label>' +
                         '<input type="text" id="mu-class" placeholder="例如：703" autocomplete="off">' +
                     '</div>' +
-                    '<div class="m-upload-field">' +
-                        '<label for="mu-seat">座號</label>' +
-                        '<input type="number" id="mu-seat" min="1" max="99" placeholder="例如：5" inputmode="numeric">' +
+                '</div>' +
+                '<div class="m-upload-row-2">' +
+                    '<div class="m-upload-field" style="flex:0.45;">' +
+                        '<label for="mu-seat1">座號1</label>' +
+                        '<input type="number" id="mu-seat1" min="1" max="99" placeholder="例如：5" inputmode="numeric">' +
+                    '</div>' +
+                    '<div class="m-upload-field" style="flex:1;">' +
+                        '<label for="mu-name1">姓名1</label>' +
+                        '<input type="text" id="mu-name1" placeholder="請輸入真實姓名" autocomplete="off">' +
                     '</div>' +
                 '</div>' +
-                '<div class="m-upload-field">' +
-                    '<label for="mu-name">姓名</label>' +
-                    '<input type="text" id="mu-name" placeholder="請輸入真實姓名" autocomplete="off">' +
+                '<div class="m-upload-row-2">' +
+                    '<div class="m-upload-field" style="flex:0.45;">' +
+                        '<label for="mu-seat2">座號2</label>' +
+                        '<input type="number" id="mu-seat2" min="1" max="99" placeholder="選填" inputmode="numeric">' +
+                    '</div>' +
+                    '<div class="m-upload-field" style="flex:1;">' +
+                        '<label for="mu-name2">姓名2(若有)</label>' +
+                        '<input type="text" id="mu-name2" placeholder="兩人共用平板時填寫" autocomplete="off">' +
+                    '</div>' +
                 '</div>' +
                 '<div class="m-upload-msg" id="mu-msg"></div>' +
                 '<div class="m-upload-actions">' +
@@ -2885,12 +2900,14 @@ window.MasteryUpload = (function () {
             '目前進度：已完成 ' + doneCount + ' / ' + totalCount + ' 句｜' +
             '將上傳分數：<strong>' + score + ' 分</strong>';
 
-        // 自動帶入上次填過的班級、座號、姓名（PIN 碼留空避免誤傳舊場次）
+        // 自動帶入上次填過的班級、座號與姓名（PIN 碼維持空白避免誤傳舊場次）
         const profile = loadProfile();
         overlayEl.querySelector('#mu-pin').value = '';
         overlayEl.querySelector('#mu-class').value = profile.className || '';
-        overlayEl.querySelector('#mu-seat').value = profile.seatNo || '';
-        overlayEl.querySelector('#mu-name').value = profile.studentName || '';
+        overlayEl.querySelector('#mu-seat1').value = profile.seatNo1 || profile.seatNo || '';
+        overlayEl.querySelector('#mu-name1').value = profile.studentName1 || profile.studentName || '';
+        overlayEl.querySelector('#mu-seat2').value = profile.seatNo2 || '';
+        overlayEl.querySelector('#mu-name2').value = profile.studentName2 || '';
 
         const submitBtn = overlayEl.querySelector('#mu-submit-btn');
         submitBtn.disabled = false;
@@ -2916,16 +2933,34 @@ window.MasteryUpload = (function () {
         const st = app.state;
         const pin = sanitizePin(overlayEl.querySelector('#mu-pin').value);
         const className = overlayEl.querySelector('#mu-class').value.trim();
-        const seatNo = overlayEl.querySelector('#mu-seat').value.trim();
-        const studentName = overlayEl.querySelector('#mu-name').value.trim();
+        const seat1 = overlayEl.querySelector('#mu-seat1').value.trim();
+        const name1 = overlayEl.querySelector('#mu-name1').value.trim();
+        const seat2 = overlayEl.querySelector('#mu-seat2').value.trim();
+        const name2 = overlayEl.querySelector('#mu-name2').value.trim();
 
         if (!pin) {
             showMsg('請輸入老師公告的 PIN 碼！', true);
             overlayEl.querySelector('#mu-pin').focus();
             return;
         }
-        if (!className || !seatNo || !studentName) {
-            showMsg('班級、座號、姓名都要填寫完整喔！', true);
+        if (!className || !seat1 || !name1) {
+            showMsg('班級、座號1、姓名1 都要填寫完整喔！', true);
+            return;
+        }
+
+        const hasSeat2 = seat2 !== '';
+        const hasName2 = name2 !== '';
+        if (hasSeat2 !== hasName2) {
+            showMsg('若為兩人共用平板，「座號2」與「姓名2(若有)」兩欄都要填寫喔！', true);
+            return;
+        }
+
+        const hasStudent2 = hasSeat2 && hasName2;
+        const key1 = makeRecordKey(className, seat1);
+        const key2 = hasStudent2 ? makeRecordKey(className, seat2) : '';
+
+        if (hasStudent2 && key1 === key2) {
+            showMsg('座號1 與 座號2 不能填成同一個號碼喔！', true);
             return;
         }
 
@@ -2935,7 +2970,6 @@ window.MasteryUpload = (function () {
         clearMsg();
 
         try {
-            // 先檢查此 PIN 碼是否存在且開放中
             const metaSnap = await window.MasteryDB.ref('sessions/' + pin + '/meta').once('value');
             const meta = metaSnap.val();
 
@@ -2957,28 +2991,51 @@ window.MasteryUpload = (function () {
             const score = app.getTotalLessonScore();
             const doneCount = Object.keys(st.sentenceScores || {}).length;
             const totalCount = st.lessonData.sentences.length;
-            const recordKey = makeRecordKey(className, seatNo);
+            const now = Date.now();
+            const cleanSeat1 = normalizeSeat(seat1);
+            const cleanSeat2 = hasStudent2 ? normalizeSeat(seat2) : '';
 
-            await window.MasteryDB.ref('sessions/' + pin + '/records/' + recordKey).set({
+            const baseRecord = {
                 className: className,
-                seatNo: String(parseInt(seatNo, 10) || seatNo),
-                studentName: studentName,
                 lessonId: st.lessonData.lessonId,
                 level: lv,
                 levelName: lvName,
                 score: score,
                 doneCount: doneCount,
                 totalCount: totalCount,
-                updatedAt: Date.now()
+                updatedAt: now
+            };
+
+            const updates = {};
+            updates[key1] = Object.assign({}, baseRecord, {
+                seatNo: cleanSeat1,
+                studentName: name1,
+                partner: hasStudent2 ? (cleanSeat2 + '號 ' + name2) : ''
             });
+
+            if (hasStudent2) {
+                updates[key2] = Object.assign({}, baseRecord, {
+                    seatNo: cleanSeat2,
+                    studentName: name2,
+                    partner: cleanSeat1 + '號 ' + name1
+                });
+            }
+
+            await window.MasteryDB.ref('sessions/' + pin + '/records').update(updates);
 
             saveProfile({
                 className: className,
-                seatNo: String(parseInt(seatNo, 10) || seatNo),
-                studentName: studentName
+                seatNo1: cleanSeat1,
+                studentName1: name1,
+                seatNo2: cleanSeat2,
+                studentName2: hasStudent2 ? name2 : ''
             });
 
-            showMsg('上傳成功！已登記 ' + className + ' 班 ' + seatNo + ' 號 ' + studentName + '：' + score + ' 分', false);
+            const okText = hasStudent2
+                ? ('上傳成功！已登記 ' + className + ' 班 ' + cleanSeat1 + ' 號 ' + name1 + '、' + cleanSeat2 + ' 號 ' + name2 + '：各 ' + score + ' 分')
+                : ('上傳成功！已登記 ' + className + ' 班 ' + cleanSeat1 + ' 號 ' + name1 + '：' + score + ' 分');
+
+            showMsg(okText, false);
             submitBtn.innerHTML = '<i class="fas fa-check"></i> 已上傳';
             setTimeout(function () {
                 submitBtn.disabled = false;
@@ -2997,3 +3054,4 @@ window.MasteryUpload = (function () {
         close: close
     };
 })();
+
