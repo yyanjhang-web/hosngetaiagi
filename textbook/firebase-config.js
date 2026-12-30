@@ -10,7 +10,7 @@ const firebaseConfig = {
 };
 
 // 2. 教師管理頁（teacher.html）登入密碼，可自行修改
-window.TEACHER_PASSCODE = "1234";
+window.TEACHER_PASSCODE = "taigi";
 
 // 3. 初始化 Firebase（以下不需修改）
 if (!firebase.apps.length) {
