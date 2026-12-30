@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台語精熟課文｜教師收分與匯出後台</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+        background-color: #f1f5f9;
+        color: #1e293b;
+        line-height: 1.5;
+    }
+
+    /* 登入鎖畫面 */
+    #login-screen {
+        position: fixed;
+        inset: 0;
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        z-index: 1000;
+    }
+    .login-card {
+        width: 100%;
+        max-width: 380px;
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 28px 26px;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+        text-align: center;
+    }
+    .login-card h2 {
+        margin: 0 0 6px;
+        color: #0f172a;
+        font-size: 22px;
+    }
+    .login-card p {
+        margin: 0 0 18px;
+        color: #64748b;
+        font-size: 14px;
+    }
+    .login-card input {
+        width: 100%;
+        padding: 12px 14px;
+        font-size: 18px;
+        text-align: center;
+        border: 2px solid #cbd5e1;
+        border-radius: 10px;
+        outline: none;
+        margin-bottom: 12px;
+    }
+    .login-card input:focus { border-color: #2563eb; }
+    .login-err {
+        color: #dc2626;
+        font-size: 14px;
+        font-weight: bold;
+        min-height: 20px;
+        margin-bottom: 10px;
+    }
+
+    /* 主後台頂部 */
+    #app-screen { display: none; min-height: 100vh; }
+    .topbar {
+        background-color: #1e293b;
+        color: #ffffff;
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+    .topbar h1 {
+        margin: 0;
+        font-size: 20px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    /* 主排版（左側場次清單 + 右側即時成績區） */
+    .layout {
+        max-width: 1240px;
+        margin: 22px auto;
+        padding: 0 16px 40px;
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: 20px;
+        align-items: start;
+    }
+    @media (max-width: 900px) {
+        .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+        background: #ffffff;
+        border-radius: 14px;
+        padding: 20px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+        border: 1px solid #e2e8f0;
+    }
+    .card-title {
+        margin: 0 0 14px;
+        font-size: 17px;
+        font-weight: bold;
+        color: #0f172a;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    /* 按鈕樣式 */
+    .btn {
+        border: none;
+        border-radius: 8px;
+        padding: 9px 15px;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: bold;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: background-color 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background-color: #2563eb; color: #ffffff; }
+    .btn-primary:hover { background-color: #1d4ed8; }
+    .btn-success { background-color: #10b981; color: #ffffff; }
+    .btn-success:hover { background-color: #059669; }
+    .btn-warn { background-color: #f59e0b; color: #ffffff; }
+    .btn-warn:hover { background-color: #d97706; }
+    .btn-danger { background-color: #ef4444; color: #ffffff; }
+    .btn-danger:hover { background-color: #dc2626; }
+    .btn-ghost { background-color: #e2e8f0; color: #334155; }
+    .btn-ghost:hover { background-color: #cbd5e1; }
+    .btn-sm { padding: 5px 10px; font-size: 13px; }
+
+    /* 左側：建立 PIN 與場次清單 */
+    .field { margin-bottom: 10px; }
+    .field label {
+        display: block;
+        font-size: 13px;
+        font-weight: bold;
+        color: #475569;
+        margin-bottom: 4px;
+    }
+    .pin-input-row {
+        display: flex;
+        gap: 6px;
+    }
+    .field input {
+        width: 100%;
+        padding: 9px 11px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 15px;
+        outline: none;
+    }
+    .field input:focus { border-color: #2563eb; }
+
+    .session-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 10px;
+        max-height: 460px;
+        overflow-y: auto;
+    }
+    .session-item {
+        border: 1.5px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 10px 12px;
+        cursor: pointer;
+        transition: all 0.15s;
+        background-color: #f8fafc;
+    }
+    .session-item:hover { border-color: #93c5fd; background-color: #eff6ff; }
+    .session-item.active {
+        border-color: #2563eb;
+        background-color: #eff6ff;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.14);
+    }
+    .session-item-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .session-pin-code {
+        font-family: monospace;
+        font-size: 18px;
+        font-weight: bold;
+        color: #1e3a8a;
+    }
+    .session-meta-sub {
+        font-size: 12px;
+        color: #64748b;
+        margin-top: 3px;
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 99px;
+        font-size: 12px;
+        font-weight: bold;
+    }
+    .badge-open { background-color: #d1fae5; color: #065f46; }
+    .badge-closed { background-color: #fee2e2; color: #991b1b; }
+
+    /* 右側：大字 PIN 看板與即時名單 */
+    .pin-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 14px;
+        background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+        border: 2px solid #93c5fd;
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin-bottom: 16px;
+    }
+    .pin-big-display {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .pin-big-label { font-size: 14px; color: #475569; font-weight: bold; }
+    .pin-big-num {
+        font-family: monospace;
+        font-size: 42px;
+        font-weight: bold;
+        letter-spacing: 4px;
+        color: #1d4ed8;
+        line-height: 1;
+    }
+    .pin-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+    .stat-box {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 12px;
+        text-align: center;
+    }
+    .stat-val {
+        font-size: 26px;
+        font-weight: bold;
+        color: #0f172a;
+    }
+    .stat-lbl {
+        font-size: 13px;
+        color: #64748b;
+    }
+
+    /* 成績表格 */
+    .table-wrap {
+        overflow-x: auto;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 15px;
+    }
+    th, td {
+        padding: 10px 12px;
+        text-align: left;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+    th {
+        background-color: #f8fafc;
+        color: #334155;
+        font-weight: bold;
+        font-size: 14px;
+    }
+    tbody tr:hover { background-color: #f8fafc; }
+    .score-cell {
+        font-weight: bold;
+        font-size: 17px;
+        color: #059669;
+    }
+    .score-cell.is-mid { color: #d97706; }
+    .score-cell.is-low { color: #dc2626; }
+
+    .empty-state {
+        text-align: center;
+        color: #64748b;
+        padding: 48px 16px;
+        font-size: 15px;
+    }
+</style>
+</head>
+<body>
+
+    <!-- 教師密碼鎖 -->
+    <div id="login-screen">
+        <div class="login-card">
+            <h2><i class="fas fa-chalkboard-teacher" style="color:#2563eb;"></i> 教師收分後台</h2>
+            <p>請輸入教師登入密碼以管理課堂 PIN 碼與成績</p>
+            <input type="password" id="passcode-input" placeholder="請輸入密碼" autocomplete="off">
+            <div class="login-err" id="login-err"></div>
+            <button type="button" class="btn btn-primary" id="login-btn" style="width:100%;padding:12px;font-size:16px;">
+                <i class="fas fa-unlock"></i> 登入後台
+            </button>
+        </div>
+    </div>
+
+    <!-- 主畫面 -->
+    <div id="app-screen">
+        <div class="topbar">
+            <h1><i class="fas fa-clipboard-check" style="color:#38bdf8;"></i> 台語精熟課文｜教師收分與匯出後台</h1>
+            <div class="topbar-actions">
+                <a href="index.html" class="btn btn-ghost btn-sm" style="text-decoration:none;">
+                    <i class="fas fa-book-open"></i> 回到課文頁
+                </a>
+                <button type="button" class="btn btn-danger btn-sm" id="logout-btn">
+                    <i class="fas fa-sign-out-alt"></i> 鎖定登出
+                </button>
+            </div>
+        </div>
+
+        <div class="layout">
+            <!-- 左側：開設新 PIN 碼 & 所有場次 -->
+            <div class="card">
+                <div class="card-title"><i class="fas fa-plus-circle" style="color:#2563eb;"></i> 開設收分 PIN 碼</div>
+                <div class="field">
+                    <label for="new-pin">PIN 碼（建議 4 碼，如 7031）</label>
+                    <div class="pin-input-row">
+                        <input type="text" id="new-pin" placeholder="例如：7031" autocomplete="off">
+                        <button type="button" class="btn btn-ghost" id="rand-pin-btn" title="隨機產生 4 碼">
+                            <i class="fas fa-dice"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="new-title">備註（選填，例如：703班 B1L2 Lv.1）</label>
+                    <input type="text" id="new-title" placeholder="方便區分班級與單元">
+                </div>
+                <button type="button" class="btn btn-primary" id="create-pin-btn" style="width:100%;">
+                    <i class="fas fa-broadcast-tower"></i> 開放此 PIN 碼收分
+                </button>
+
+                <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;">
+
+                <div class="card-title"><i class="fas fa-list" style="color:#475569;"></i> 已建立的 PIN 碼場次</div>
+                <div class="session-list" id="session-list">
+                    <div class="empty-state" style="padding:20px 0;">載入中...</div>
+                </div>
+            </div>
+
+            <!-- 右側：選中 PIN 碼的即時收分儀表板 -->
+            <div class="card" id="detail-panel">
+                <div class="empty-state">
+                    <i class="fas fa-hand-point-left" style="font-size:32px;color:#94a3b8;margin-bottom:10px;display:block;"></i>
+                    請在左側「開設新 PIN 碼」或點選現有場次，<br>即可即時監看學生上傳進度並匯出 CSV 成績檔。
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引入 Firebase SDK 與你的設定檔 -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <script src="firebase-config.js"></script>
+
+    <script>
+    (function () {
+        'use strict';
+
+        const AUTH_KEY = 'taigi_teacher_authed_v1';
+        let allSessions = {};
+        let selectedPin = null;
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function sanitizePin(raw) {
+            return String(raw || '').trim().toUpperCase().replace(/[.#$\[\]\/\\\s]+/g, '');
+        }
+
+        function formatDateTime(ts) {
+            if (!ts) return '-';
+            const d = new Date(ts);
+            const pad = function (n) { return n < 10 ? '0' + n : String(n); };
+            return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+                   pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+        }
+
+        function formatDateStamp() {
+            const d = new Date();
+            const pad = function (n) { return n < 10 ? '0' + n : String(n); };
+            return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+        }
+
+        function sortRecords(recordsObj) {
+            if (!recordsObj) return [];
+            return Object.keys(recordsObj).map(function (key) {
+                const item = Object.assign({ _key: key }, recordsObj[key]);
+                return item;
+            }).sort(function (a, b) {
+                const cA = String(a.className || '');
+                const cB = String(b.className || '');
+                const cmpClass = cA.localeCompare(cB, 'zh-Hant', { numeric: true });
+                if (cmpClass !== 0) return cmpClass;
+
+                const sA = parseInt(a.seatNo, 10);
+                const sB = parseInt(b.seatNo, 10);
+                if (!isNaN(sA) && !isNaN(sB)) return sA - sB;
+                return String(a.seatNo || '').localeCompare(String(b.seatNo || ''), undefined, { numeric: true });
+            });
+        }
+
+        // -----------------------------------------------------
+        // 1. 登入鎖邏輯
+        // -----------------------------------------------------
+        function unlockApp() {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('app-screen').style.display = 'block';
+            startRealtimeListener();
+        }
+
+        function tryLogin() {
+            const expected = String(window.TEACHER_PASSCODE || '1234');
+            const entered = document.getElementById('passcode-input').value.trim();
+            const errEl = document.getElementById('login-err');
+
+            if (entered === expected) {
+                errEl.textContent = '';
+                try { sessionStorage.setItem(AUTH_KEY, expected); } catch (e) {}
+                unlockApp();
+            } else {
+                errEl.textContent = '密碼錯誤，請再試一次。';
+                document.getElementById('passcode-input').select();
+            }
+        }
+
+        document.getElementById('login-btn').addEventListener('click', tryLogin);
+        document.getElementById('passcode-input').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') tryLogin();
+        });
+        document.getElementById('logout-btn').addEventListener('click', function () {
+            try { sessionStorage.removeItem(AUTH_KEY); } catch (e) {}
+            location.reload();
+        });
+
+        // -----------------------------------------------------
+        // 2. 建立／管理 PIN 碼與即時監聽 Firebase
+        // -----------------------------------------------------
+        document.getElementById('rand-pin-btn').addEventListener('click', function () {
+            const rand = String(Math.floor(1000 + Math.random() * 9000));
+            document.getElementById('new-pin').value = rand;
+        });
+
+        document.getElementById('create-pin-btn').addEventListener('click', async function () {
+            if (!window.MasteryDB) {
+                alert('尚未連接到 Firebase，請檢查 firebase-config.js 是否正確。');
+                return;
+            }
+            const pin = sanitizePin(document.getElementById('new-pin').value);
+            const title = document.getElementById('new-title').value.trim();
+
+            if (!pin) {
+                alert('請先輸入 PIN 碼（或點旁邊骰子隨機產生 4 碼）！');
+                document.getElementById('new-pin').focus();
+                return;
+            }
+
+            try {
+                // 使用 update 只更新 meta，避免誤刪已存在的學生 records
+                const metaPatch = {
+                    open: true,
+                    updatedAt: Date.now()
+                };
+                if (!allSessions[pin] || !allSessions[pin].meta || !allSessions[pin].meta.createdAt) {
+                    metaPatch.createdAt = Date.now();
+                }
+                if (title) {
+                    metaPatch.title = title;
+                } else if (!allSessions[pin] || !allSessions[pin].meta || !allSessions[pin].meta.title) {
+                    metaPatch.title = '課堂收分';
+                }
+
+                await window.MasteryDB.ref('sessions/' + pin + '/meta').update(metaPatch);
+                selectedPin = pin;
+                document.getElementById('new-pin').value = '';
+                document.getElementById('new-title').value = '';
+                renderAll();
+            } catch (err) {
+                console.error(err);
+                alert('建立 PIN 碼失敗，請檢查 Firebase 規則與網路連線。');
+            }
+        });
+
+        function startRealtimeListener() {
+            if (!window.MasteryDB) {
+                document.getElementById('session-list').innerHTML =
+                    '<div class="empty-state" style="color:#dc2626;">無法讀取 firebase-config.js，請確認檔案位置。</div>';
+                return;
+            }
+
+            window.MasteryDB.ref('sessions').on('value', function (snapshot) {
+                allSessions = snapshot.val() || {};
+                // 若目前尚未選擇場次，自動選取最新建立的一筆
+                const pins = getSortedPins();
+                if (!selectedPin || !allSessions[selectedPin]) {
+                    selectedPin = pins.length > 0 ? pins[0] : null;
+                }
+                renderAll();
+            });
+        }
+
+        function getSortedPins() {
+            return Object.keys(allSessions).sort(function (a, b) {
+                const tA = (allSessions[a] && allSessions[a].meta && allSessions[a].meta.createdAt) || 0;
+                const tB = (allSessions[b] && allSessions[b].meta && allSessions[b].meta.createdAt) || 0;
+                return tB - tA;
+            });
+        }
+
+        function renderAll() {
+            renderSessionList();
+            renderDetailPanel();
+        }
+
+        function renderSessionList() {
+            const listEl = document.getElementById('session-list');
+            const pins = getSortedPins();
+
+            if (pins.length === 0) {
+                listEl.innerHTML = '<div class="empty-state" style="padding:20px 0;">尚無場次，請在上方建立第一個 PIN 碼。</div>';
+                return;
+            }
+
+            listEl.innerHTML = '';
+            pins.forEach(function (pin) {
+                const sess = allSessions[pin] || {};
+                const meta = sess.meta || {};
+                const count = sess.records ? Object.keys(sess.records).length : 0;
+                const isOpen = meta.open === true;
+
+                const div = document.createElement('div');
+                div.className = 'session-item' + (pin === selectedPin ? ' active' : '');
+                div.innerHTML =
+                    '<div class="session-item-top">' +
+                        '<span class="session-pin-code">' + escapeHtml(pin) + '</span>' +
+                        '<span class="badge ' + (isOpen ? 'badge-open' : 'badge-closed') + '">' +
+                            (isOpen ? '收分中' : '已關閉') +
+                        '</span>' +
+                    '</div>' +
+                    '<div class="session-meta-sub">' +
+                        '<span>' + escapeHtml(meta.title || '未命名場次') + '</span>' +
+                        '<span>已交 ' + count + ' 人</span>' +
+                    '</div>';
+
+                div.addEventListener('click', function () {
+                    selectedPin = pin;
+                    renderAll();
+                });
+                listEl.appendChild(div);
+            });
+        }
+
+        function renderDetailPanel() {
+            const panel = document.getElementById('detail-panel');
+            if (!selectedPin || !allSessions[selectedPin]) {
+                panel.innerHTML =
+                    '<div class="empty-state">' +
+                        '<i class="fas fa-hand-point-left" style="font-size:32px;color:#94a3b8;margin-bottom:10px;display:block;"></i>' +
+                        '請在左側「開設新 PIN 碼」或點選現有場次，<br>即可即時監看學生上傳進度並匯出 CSV 成績檔。' +
+                    '</div>';
+                return;
+            }
+
+            const pin = selectedPin;
+            const sess = allSessions[pin] || {};
+            const meta = sess.meta || {};
+            const isOpen = meta.open === true;
+            const records = sortRecords(sess.records);
+
+            const count = records.length;
+            let sum = 0;
+            let maxScore = 0;
+            records.forEach(function (r) {
+                const sc = Number(r.score) || 0;
+                sum += sc;
+                if (sc > maxScore) maxScore = sc;
+            });
+            const avgScore = count > 0 ? (sum / count).toFixed(1) : '0';
+
+            let rowsHtml = '';
+            if (count === 0) {
+                rowsHtml = '<tr><td colspan="9" class="empty-state">目前還沒有學生上傳成績，請公告 PIN 碼 <strong>' + escapeHtml(pin) + '</strong> 給學生。</td></tr>';
+            } else {
+                rowsHtml = records.map(function (r) {
+                    const sc = Number(r.score) || 0;
+                    const scCls = sc < 60 ? ' is-low' : (sc < 80 ? ' is-mid' : '');
+                    const progress = (r.doneCount !== undefined && r.totalCount)
+                        ? (r.doneCount + ' / ' + r.totalCount + ' 句')
+                        : '-';
+                    return (
+                        '<tr>' +
+                            '<td>' + escapeHtml(r.className) + '</td>' +
+                            '<td>' + escapeHtml(r.seatNo) + '</td>' +
+                            '<td><strong>' + escapeHtml(r.studentName) + '</strong></td>' +
+                            '<td class="score-cell' + scCls + '">' + sc + '</td>' +
+                            '<td>' + escapeHtml(r.lessonId || '-') + '</td>' +
+                            '<td>' + escapeHtml(r.levelName || ('Lv.' + (r.level || '-'))) + '</td>' +
+                            '<td>' + escapeHtml(progress) + '</td>' +
+                            '<td style="font-size:13px;color:#64748b;">' + formatDateTime(r.updatedAt) + '</td>' +
+                            '<td>' +
+                                '<button type="button" class="btn btn-ghost btn-sm js-del-rec" data-key="' + escapeHtml(r._key) + '" title="刪除此筆錯誤資料">' +
+                                    '<i class="fas fa-trash-alt" style="color:#dc2626;"></i>' +
+                                '</button>' +
+                            '</td>' +
+                        '</tr>'
+                    );
+                }).join('');
+            }
+
+            panel.innerHTML =
+                '<div class="pin-banner">' +
+                    '<div class="pin-big-display">' +
+                        '<div>' +
+                            '<div class="pin-big-label">課堂上傳 PIN 碼（' + escapeHtml(meta.title || '課堂收分') + '）</div>' +
+                            '<div class="pin-big-num">' + escapeHtml(pin) + '</div>' +
+                        '</div>' +
+                        '<span class="badge ' + (isOpen ? 'badge-open' : 'badge-closed') + '" style="font-size:14px;padding:4px 12px;">' +
+                            (isOpen ? '● 開放上傳中' : '● 已關閉收件') +
+                        '</span>' +
+                    '</div>' +
+                    '<div class="pin-controls">' +
+                        '<button type="button" class="btn ' + (isOpen ? 'btn-warn' : 'btn-primary') + '" id="toggle-open-btn">' +
+                            '<i class="fas ' + (isOpen ? 'fa-lock' : 'fa-lock-open') + '"></i> ' + (isOpen ? '關閉收件' : '重新開放') +
+                        '</button>' +
+                        '<button type="button" class="btn btn-success" id="export-csv-btn">' +
+                            '<i class="fas fa-file-csv"></i> 匯出 CSV 成績檔' +
+                        '</button>' +
+                        '<button type="button" class="btn btn-danger" id="delete-session-btn" title="刪除此場次所有紀錄">' +
+                            '<i class="fas fa-trash"></i> 刪除場次' +
+                        '</button>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="stats-row">' +
+                    '<div class="stat-box"><div class="stat-val">' + count + '</div><div class="stat-lbl">已上傳人數</div></div>' +
+                    '<div class="stat-box"><div class="stat-val">' + avgScore + '</div><div class="stat-lbl">班級平均分</div></div>' +
+                    '<div class="stat-box"><div class="stat-val">' + maxScore + '</div><div class="stat-lbl">目前最高分</div></div>' +
+                '</div>' +
+                '<div class="table-wrap">' +
+                    '<table>' +
+                        '<thead>' +
+                            '<tr>' +
+                                '<th>班級</th>' +
+                                '<th>座號</th>' +
+                                '<th>姓名</th>' +
+                                '<th>分數</th>' +
+                                '<th>課別</th>' +
+                                '<th>關卡</th>' +
+                                '<th>完成進度</th>' +
+                                '<th>上傳時間</th>' +
+                                '<th>刪除</th>' +
+                            '</tr>' +
+                        '</thead>' +
+                        '<tbody>' + rowsHtml + '</tbody>' +
+                    '</table>' +
+                '</div>';
+
+            panel.querySelector('#toggle-open-btn').addEventListener('click', function () {
+                window.MasteryDB.ref('sessions/' + pin + '/meta/open').set(!isOpen);
+            });
+
+            panel.querySelector('#export-csv-btn').addEventListener('click', function () {
+                exportCsv(pin, records);
+            });
+
+            panel.querySelector('#delete-session-btn').addEventListener('click', function () {
+                if (confirm('確定要永久刪除 PIN 碼「' + pin + '」以及裡面的 ' + count + ' 筆學生成績嗎？（建議先匯出 CSV 備份）')) {
+                    window.MasteryDB.ref('sessions/' + pin).remove();
+                    selectedPin = null;
+                }
+            });
+
+            panel.querySelectorAll('.js-del-rec').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const key = btn.getAttribute('data-key');
+                    if (confirm('確定要刪除這筆學生成績紀錄嗎？')) {
+                        window.MasteryDB.ref('sessions/' + pin + '/records/' + key).remove();
+                    }
+                });
+            });
+        }
+
+        // -----------------------------------------------------
+        // 3. 匯出 Excel / LibreOffice 不亂碼 CSV（含 UTF-8 BOM）
+        // -----------------------------------------------------
+        function csvCell(val) {
+            const s = String(val === undefined || val === null ? '' : val);
+            if (/[",\r\n]/.test(s)) {
+                return '"' + s.replace(/"/g, '""') + '"';
+            }
+            return s;
+        }
+
+        function exportCsv(pin, records) {
+            if (!records || records.length === 0) {
+                alert('這個 PIN 碼目前沒有任何學生成績可匯出喔！');
+                return;
+            }
+
+            const header = ['班級', '座號', '姓名', '分數', '課別', '關卡', '完成進度', '上傳時間'];
+            const lines = [header.map(csvCell).join(',')];
+
+            records.forEach(function (r) {
+                const progress = (r.doneCount !== undefined && r.totalCount)
+                    ? (r.doneCount + '/' + r.totalCount)
+                    : '';
+                const row = [
+                    r.className || '',
+                    r.seatNo || '',
+                    r.studentName || '',
+                    r.score !== undefined ? r.score : 0,
+                    r.lessonId || '',
+                    r.levelName || ('Lv.' + (r.level || '')),
+                    progress,
+                    formatDateTime(r.updatedAt)
+                ];
+                lines.push(row.map(csvCell).join(','));
+            });
+
+            // 加上 UTF-8 BOM (\uFEFF)，確保 Windows Excel 直接雙擊開啟中文不亂碼
+            const csvContent = '\uFEFF' + lines.join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '台語精熟成績_' + pin + '_' + formatDateStamp() + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        }
+
+        // 若同一分頁已登入過且密碼相符，自動解鎖
+        try {
+            const expected = String(window.TEACHER_PASSCODE || '1234');
+            if (sessionStorage.getItem(AUTH_KEY) === expected) {
+                unlockApp();
+            } else {
+                document.getElementById('passcode-input').focus();
+            }
+        } catch (e) {
+            document.getElementById('passcode-input').focus();
+        }
+    })();
+    </script>
+</body>
+</html>
