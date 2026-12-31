@@ -2411,11 +2411,13 @@ window.MasteryLevels = (function () {
     // -----------------------------------------------------
     // 5. 關卡通關結算畫面（總課文評分＋等第＋弱點詞彙）
     // -----------------------------------------------------
-    function renderComplete(api, stage) {
+function renderComplete(api, stage) {
         const lv = api.state.currentLevel;
-        const sentCount = api.state.lessonData.sentences.length;
+        const isRandom = api.state.quizMode === 'random10';
+        const sentCount = api.getActiveTotal ? api.getActiveTotal() : api.state.lessonData.sentences.length;
         const finalScore = api.getTotalLessonScore();
         const grade = api.getGradeInfo(finalScore);
+        const modeTitleTag = isRandom ? '（隨機 ' + sentCount + ' 題）' : '';
 
         const weakEntries = Object.keys(api.state.weakWords)
             .map(function (key) {
@@ -2441,21 +2443,23 @@ window.MasteryLevels = (function () {
             ? '<button type="button" class="m-btn m-btn-success" id="m-next-lv-btn">挑戰 ' + api.LEVEL_META[lv + 1].name + ' <i class="fas fa-arrow-right"></i></button>'
             : '';
 
+        const replayText = isRandom ? ('再抽 ' + sentCount + ' 題練習') : '再練一次本關';
+
         stage.innerHTML =
             '<div class="m-complete-box">' +
                 '<div class="m-complete-icon"><i class="fas fa-trophy"></i></div>' +
-                '<div class="m-complete-title">' + api.LEVEL_META[lv].name + ' 通關完成！</div>' +
+                '<div class="m-complete-title">' + api.LEVEL_META[lv].name + modeTitleTag + ' 通關完成！</div>' +
                 '<div class="m-final-score-banner">' +
                     '<div class="m-final-grade ' + grade.cls + '">' + grade.letter + '</div>' +
                     '<div class="m-final-score-text">' +
-                        '<div class="m-final-score-label">本關總課文評分（' + grade.label + '）</div>' +
+                        '<div class="m-final-score-label">本關總評分（' + grade.label + '）</div>' +
                         '<div class="m-final-score-val">' + finalScore + ' <span>/ 100 分</span></div>' +
                     '</div>' +
                 '</div>' +
                 '<div class="m-stats-grid">' +
                     '<div class="m-stat-card">' +
                         '<div class="m-stat-num">' + sentCount + '</div>' +
-                        '<div class="m-stat-label">本關總句數</div>' +
+                        '<div class="m-stat-label">' + (isRandom ? '本輪抽題數' : '本關總句數') + '</div>' +
                     '</div>' +
                     '<div class="m-stat-card">' +
                         '<div class="m-stat-num">' + api.state.totalMistakes + '</div>' +
@@ -2468,7 +2472,7 @@ window.MasteryLevels = (function () {
                 '</div>' +
                 weakHtml +
                 '<div class="m-actions">' +
-                    '<button type="button" class="m-btn m-btn-secondary" id="m-replay-lv-btn"><i class="fas fa-redo"></i> 再練一次本關</button>' +
+                    '<button type="button" class="m-btn m-btn-secondary" id="m-replay-lv-btn"><i class="fas fa-redo"></i> ' + replayText + '</button>' +
                     nextLvBtnHtml +
                     '<button type="button" class="m-btn m-btn-primary" id="m-back-lesson-btn"><i class="fas fa-book-open"></i> 返回課文</button>' +
                 '</div>' +
@@ -2486,22 +2490,6 @@ window.MasteryLevels = (function () {
             });
         }
     }
-
-    return {
-        renderBlankLevel: renderBlankLevel,
-        renderLv4Flip: renderLv4Flip,
-        renderComplete: renderComplete
-    };
-})();
-
-// 網頁載入完成後，自動在有課文的章節底部加上「精熟課文」按鈕
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () {
-        window.MasteryApp.init();
-    });
-} else {
-    window.MasteryApp.init();
-}
 /* =========================================================
    隱藏教師時間軸打點小工具（僅網址帶 ?sync=1 時啟動）
    平常網頁完全不顯示任何按鈕，不影響學生介面
