@@ -2154,7 +2154,9 @@ window.MasteryLevels = (function () {
             const peekBtn = document.createElement('button');
             peekBtn.type = 'button';
             peekBtn.className = 'm-peek-btn';
-            peekBtn.title = '長按偷看答案 1.5 秒（-15 分）';
+            peekBtn.title = api.state.quizMode === 'random10'
+            ? '長按偷看答案 1.5 秒（-1.5 分）'
+            : '長按偷看答案 1.5 秒（-15 分）';
             peekBtn.innerHTML = '<i class="fas fa-eye"></i>';
 
             let peekTimer = null;
