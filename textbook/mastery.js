@@ -2490,6 +2490,21 @@ function renderComplete(api, stage) {
             });
         }
     }
+   return {
+        renderBlankLevel: renderBlankLevel,
+        renderLv4Flip: renderLv4Flip,
+        renderComplete: renderComplete
+    };
+})();
+
+// 網頁載入完成後，自動在有課文的章節底部加上「精熟課文」按鈕
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+        window.MasteryApp.init();
+    });
+} else {
+    window.MasteryApp.init();
+}
 /* =========================================================
    隱藏教師時間軸打點小工具（僅網址帶 ?sync=1 時啟動）
    平常網頁完全不顯示任何按鈕，不影響學生介面
