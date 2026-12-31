@@ -1661,3 +1661,61 @@
         font-size: 13px;
     }
 }
+/* =========================================================
+   全課練習／隨機 10 題 切換開關樣式
+   ========================================================= */
+.m-quiz-mode-group {
+    display: inline-flex;
+    align-items: center;
+    background-color: #e2e8f0;
+    padding: 3px;
+    border-radius: 99px;
+    gap: 3px;
+    margin-left: 6px;
+}
+
+.m-quiz-mode-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    padding: 6px 13px;
+    border-radius: 99px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.18s;
+}
+
+.m-quiz-mode-btn:hover {
+    color: #1e293b;
+}
+
+.m-quiz-mode-btn.active {
+    background-color: #ffffff;
+    color: #1d4ed8;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
+}
+
+.m-quiz-mode-btn.is-random.active {
+    background-color: #7c3aed;
+    color: #ffffff;
+}
+
+.m-sent-badge.is-random {
+    background-color: #ede9fe;
+    color: #6d28d9;
+}
+
+@media (max-width: 768px) {
+    .m-quiz-mode-group {
+        margin-left: 0;
+    }
+    .m-quiz-mode-btn {
+        padding: 5px 10px;
+        font-size: 13px;
+    }
+}
