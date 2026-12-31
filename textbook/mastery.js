@@ -2303,7 +2303,9 @@ window.MasteryLevels = (function () {
         if (wrongCount === 0 && almostCount > 0) {
             api.recordSentencePenalty(sentIdx, 'tone');
             feedback.className = 'm-feedback warn';
-            feedback.textContent = '差一點點！黃框字詞的拼字完全正確，請再檢查一下聲調喔！（聲調修正 -5 分）';
+            feedback.textContent = api.state.quizMode === 'random10'
+            ? '差一點點！黃框字詞的拼字完全正確，請再檢查一下聲調喔！（聲調修正 -0.5 分）'
+            : '差一點點！黃框字詞的拼字完全正確，請再檢查一下聲調喔！（聲調修正 -5 分）';
         } else {
             api.recordSentencePenalty(sentIdx, 'retry');
             feedback.className = 'm-feedback err';
