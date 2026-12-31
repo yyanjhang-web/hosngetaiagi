@@ -3059,11 +3059,12 @@ window.MasteryUpload = (function () {
                 return;
             }
 
-            const lv = st.currentLevel || 1;
-            const lvName = (app.LEVEL_META && app.LEVEL_META[lv]) ? app.LEVEL_META[lv].name : ('Lv.' + lv);
-            const score = app.getTotalLessonScore();
-            const doneCount = Object.keys(st.sentenceScores || {}).length;
-            const totalCount = st.lessonData.sentences.length;
+         const lv = st.currentLevel || 1;
+         const baseLvName = (app.LEVEL_META && app.LEVEL_META[lv]) ? app.LEVEL_META[lv].name : ('Lv.' + lv);
+         const lvName = st.quizMode === 'random10' ? (baseLvName + '（隨機10題）') : baseLvName;
+         const score = app.getTotalLessonScore();
+         const doneCount = Object.keys(st.sentenceScores || {}).length;
+         const totalCount = app.getActiveTotal ? app.getActiveTotal() : st.lessonData.sentences.length;
             const now = Date.now();
             const cleanSeat1 = normalizeSeat(seat1);
             const cleanSeat2 = hasStudent2 ? normalizeSeat(seat2) : '';
