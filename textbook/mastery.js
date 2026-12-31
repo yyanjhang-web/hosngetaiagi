@@ -683,9 +683,13 @@ window.MasteryApp = (function () {
         MIN_SCORE: 20
     };
 
+    const RANDOM_QUIZ_COUNT = 10;
+
     const state = {
         lessonData: null,
         currentLevel: 1,
+        quizMode: 'all', // 'all' | 'random10'
+        activeTotal: 0,
         queue: [],
         queuePos: 0,
         completedLevels: {},
@@ -726,6 +730,27 @@ window.MasteryApp = (function () {
         const m = Math.floor(sec / 60);
         const s = Math.floor(sec % 60);
         return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function getActiveTotal() {
+        if (state.activeTotal > 0) return state.activeTotal;
+        return state.lessonData ? state.lessonData.sentences.length : 0;
+    }
+
+    function getModeScoreKey(lv) {
+        return state.quizMode + '_' + lv;
+    }
+
+    function pickRandomIndices(total, count) {
+        const arr = [];
+        for (let i = 0; i < total; i++) arr.push(i);
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = tmp;
+        }
+        return arr.slice(0, Math.min(count, total));
     }
 
     function buildWordStackHtml(token, isAlt) {
@@ -769,7 +794,7 @@ window.MasteryApp = (function () {
     }
 
     function getTotalLessonScore() {
-        const totalSentences = state.lessonData ? state.lessonData.sentences.length : 0;
+        const totalSentences = getActiveTotal();
         if (totalSentences === 0) return 0;
         let sum = 0;
         Object.keys(state.sentenceScores).forEach(function (k) {
@@ -791,7 +816,7 @@ window.MasteryApp = (function () {
         state.sentenceScores[sentIdx] = score;
 
         const totalLessonScore = getTotalLessonScore();
-        state.levelScores[state.currentLevel] = totalLessonScore;
+        state.levelScores[getModeScoreKey(state.currentLevel)] = totalLessonScore;
         renderLevelTabs();
 
         return {
@@ -799,7 +824,7 @@ window.MasteryApp = (function () {
             stat: stat,
             totalLessonScore: totalLessonScore,
             completedCount: Object.keys(state.sentenceScores).length,
-            totalCount: state.lessonData.sentences.length
+            totalCount: getActiveTotal()
         };
     }
 
@@ -817,17 +842,26 @@ window.MasteryApp = (function () {
             ? '（' + details.join('、') + '）'
             : '（一次過關，無查看提示！）';
 
+        let badgeText = '本句得分：' + scoreRes.score + ' 分';
+        let totalLabel = '課文總分已累加至';
+        if (state.quizMode === 'random10' && scoreRes.totalCount > 0) {
+            const perQMax = Number((100 / scoreRes.totalCount).toFixed(1));
+            const perQScore = Number((scoreRes.score / scoreRes.totalCount).toFixed(1));
+            badgeText = '本題得分：' + perQScore + ' / ' + perQMax + ' 分';
+            totalLabel = '測驗總分已累加至';
+        }
+
         return (
             '<div class="m-sent-score-line">' +
-                '<span class="' + badgeCls + '"><i class="fas fa-award"></i> 本句得分：' + scoreRes.score + ' 分</span>' +
-                '<span class="m-sent-score-detail">' + detailText + '｜課文總分已累加至 <strong>' + scoreRes.totalLessonScore + '</strong> / 100</span>' +
+                '<span class="' + badgeCls + '"><i class="fas fa-award"></i> ' + badgeText + '</span>' +
+                '<span class="m-sent-score-detail">' + detailText + '｜' + totalLabel + ' <strong>' + scoreRes.totalLessonScore + '</strong> / 100</span>' +
             '</div>'
         );
     }
 
     function updateLiveScoreDisplay(stage, withBump) {
         if (!stage || !state.lessonData) return;
-        const total = state.lessonData.sentences.length;
+        const total = getActiveTotal();
         const done = Object.keys(state.sentenceScores).length;
         const score = getTotalLessonScore();
 
@@ -858,7 +892,6 @@ window.MasteryApp = (function () {
         const dur = modalAudio.duration;
         if (!dur || isNaN(dur)) return { start: 0, end: 0, isSynced: false };
 
-        // 未標記時間軸時：依音節比例估算起點，往前多留 0.6 秒緩衝，且不強行截斷結尾
         const rawStart = (ctx.sent.estStartRatio || 0) * dur;
         const start = ctx.sent.paraSentIndex > 1 ? Math.max(0, rawStart - 0.6) : 0;
         const end = (ctx.sent.estEndRatio || 1) * dur;
@@ -999,7 +1032,7 @@ window.MasteryApp = (function () {
     }
 
     // -----------------------------------------------------
-    // 4. 建立全螢幕練習視窗骨架
+    // 4. 建立全螢幕練習視窗骨架（含上傳成績按鈕）
     // -----------------------------------------------------
     function ensureModal() {
         if (modalEl) return modalEl;
@@ -1037,23 +1070,38 @@ window.MasteryApp = (function () {
         return modalEl;
     }
 
+    function setQuizMode(mode) {
+        if (state.quizMode === mode) return;
+        const doneCount = Object.keys(state.sentenceScores).length;
+        const isFinished = state.queuePos >= state.queue.length;
+        if (doneCount > 0 && !isFinished) {
+            const targetName = mode === 'random10' ? '隨機 10 題' : '全課練習';
+            if (!confirm('切換到「' + targetName + '」會重新抽題並重新計算本關分數，確定要切換嗎？')) {
+                return;
+            }
+        }
+        state.quizMode = mode;
+        switchLevel(state.currentLevel);
+    }
+
     function renderLevelTabs() {
         const tabsEl = modalEl.querySelector('#m-level-tabs');
         tabsEl.innerHTML = '';
 
         [1, 2, 3, 4].forEach(function (lv) {
+            const modeKey = getModeScoreKey(lv);
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'm-lv-tab';
             if (state.currentLevel === lv) btn.classList.add('active');
-            if (state.completedLevels[lv]) btn.classList.add('completed');
+            if (state.completedLevels[modeKey]) btn.classList.add('completed');
 
-            const icon = state.completedLevels[lv]
+            const icon = state.completedLevels[modeKey]
                 ? '<i class="fas fa-check-circle"></i>'
                 : '<i class="fas fa-layer-group"></i>';
 
-            const scoreTag = state.levelScores[lv] !== undefined
-                ? ' <span class="m-tab-score">' + state.levelScores[lv] + '分</span>'
+            const scoreTag = state.levelScores[modeKey] !== undefined
+                ? ' <span class="m-tab-score">' + state.levelScores[modeKey] + '分</span>'
                 : '';
 
             btn.innerHTML = icon + ' ' + LEVEL_META[lv].name + scoreTag;
@@ -1062,6 +1110,25 @@ window.MasteryApp = (function () {
             });
             tabsEl.appendChild(btn);
         });
+
+        // 右側加入「全課練習／隨機 10 題」切換開關
+        const modeGroup = document.createElement('div');
+        modeGroup.className = 'm-quiz-mode-group';
+        modeGroup.innerHTML =
+            '<button type="button" class="m-quiz-mode-btn' + (state.quizMode === 'all' ? ' active' : '') + '" data-qmode="all">' +
+                '<i class="fas fa-book"></i> 全課練習' +
+            '</button>' +
+            '<button type="button" class="m-quiz-mode-btn is-random' + (state.quizMode === 'random10' ? ' active' : '') + '" data-qmode="random10">' +
+                '<i class="fas fa-random"></i> 隨機 10 題' +
+            '</button>';
+
+        modeGroup.querySelectorAll('.m-quiz-mode-btn').forEach(function (mBtn) {
+            mBtn.addEventListener('click', function () {
+                setQuizMode(mBtn.getAttribute('data-qmode'));
+            });
+        });
+
+        tabsEl.appendChild(modeGroup);
     }
 
     // -----------------------------------------------------
@@ -1083,6 +1150,7 @@ window.MasteryApp = (function () {
 
         ensureModal();
         state.lessonData = data;
+        state.quizMode = 'all';
         state.completedLevels = {};
         state.levelScores = {};
         state.weakWords = {};
@@ -1128,11 +1196,19 @@ window.MasteryApp = (function () {
         cleanupActiveDrag();
         stopModalAudio();
         state.currentLevel = lv;
-        state.queue = state.lessonData.sentences.map(function (_, idx) { return idx; });
+
+        const totalAll = state.lessonData.sentences.length;
+        if (state.quizMode === 'random10') {
+            state.queue = pickRandomIndices(totalAll, RANDOM_QUIZ_COUNT);
+        } else {
+            state.queue = state.lessonData.sentences.map(function (_, idx) { return idx; });
+        }
+
+        state.activeTotal = state.queue.length;
         state.queuePos = 0;
         state.sentenceStats = {};
         state.sentenceScores = {};
-        state.levelScores[lv] = 0;
+        state.levelScores[getModeScoreKey(lv)] = 0;
         state.totalMistakes = 0;
         state.totalPeeks = 0;
         renderLevelTabs();
@@ -1140,12 +1216,19 @@ window.MasteryApp = (function () {
     }
 
     function buildStatusBarHtml(sent) {
-        const uniqueTotal = state.lessonData ? state.lessonData.sentences.length : 0;
+        const uniqueTotal = getActiveTotal();
         const doneCount = Object.keys(state.sentenceScores).length;
         const queueTotal = state.queue.length;
         const currentNum = Math.min(state.queuePos + 1, queueTotal);
         const pct = uniqueTotal > 0 ? Math.round((doneCount / uniqueTotal) * 100) : 0;
         const liveScore = getTotalLessonScore();
+
+        const isRandom = state.quizMode === 'random10';
+        const perQPoints = uniqueTotal > 0 ? Number((100 / uniqueTotal).toFixed(1)) : 10;
+        const sentBadgeHtml = isRandom
+            ? '<span class="m-sent-badge is-random"><i class="fas fa-random"></i> 隨機 ' + uniqueTotal + ' 題（每題 ' + perQPoints + ' 分）</span>'
+            : '<span class="m-sent-badge">本關共 ' + uniqueTotal + ' 句</span>';
+        const scoreTitle = isRandom ? '測驗總分：' : '總課文評分：';
 
         let audioBarHtml = '';
         if (sent && sent.audioSrc) {
@@ -1182,15 +1265,15 @@ window.MasteryApp = (function () {
         return (
             '<div class="m-status-bar">' +
                 '<div class="m-progress-info">' +
-                    '<span class="m-sent-badge">本關共 ' + uniqueTotal + ' 句</span>' +
+                    sentBadgeHtml +
                     '<span>第 ' + currentNum + ' 題（已完成 <span id="m-done-count">' + doneCount + '</span>/' + uniqueTotal + '）</span>' +
                     '<div class="m-progress-track">' +
                         '<div class="m-progress-fill" id="m-progress-fill" style="width:' + pct + '%"></div>' +
                     '</div>' +
                 '</div>' +
-                '<div class="m-score-pill" id="m-score-pill" title="隨每句完成持續累加至滿分 100">' +
+                '<div class="m-score-pill" id="m-score-pill" title="隨每題完成持續累加至滿分 100">' +
                     '<i class="fas fa-star"></i>' +
-                    '<span>總課文評分：<strong id="m-total-score-val">' + liveScore + '</strong> / 100</span>' +
+                    '<span>' + scoreTitle + '<strong id="m-total-score-val">' + liveScore + '</strong> / 100</span>' +
                 '</div>' +
             '</div>' +
             audioBarHtml
@@ -1275,8 +1358,9 @@ window.MasteryApp = (function () {
 
         if (state.queuePos >= state.queue.length) {
             activeAudioCtx = null;
-            state.completedLevels[state.currentLevel] = true;
-            state.levelScores[state.currentLevel] = getTotalLessonScore();
+            const modeKey = getModeScoreKey(state.currentLevel);
+            state.completedLevels[modeKey] = true;
+            state.levelScores[modeKey] = getTotalLessonScore();
             renderLevelTabs();
             if (window.MasteryLevels && window.MasteryLevels.renderComplete) {
                 window.MasteryLevels.renderComplete(publicApi, stage);
@@ -1368,7 +1452,7 @@ window.MasteryApp = (function () {
         cleanupActiveDrag();
 
         activeDrag = {
-            sourceType: opts.sourceType, // 'bank' | 'slot'
+            sourceType: opts.sourceType,
             bankIdx: opts.bankIdx,
             slotIdx: opts.slotIdx,
             token: opts.token,
@@ -1445,7 +1529,6 @@ window.MasteryApp = (function () {
         let changed = false;
 
         if (!drag.isDragging) {
-            // --- 短點模式：保留原本一鍵自動填入／一鍵卸下 ---
             if (drag.sourceType === 'bank') {
                 const emptyIdx = state.lv1Slots.findIndex(function (s) {
                     return s.placedBankIdx === null;
@@ -1466,7 +1549,6 @@ window.MasteryApp = (function () {
                 }
             }
         } else {
-            // --- 拖曳模式：任意指定位置、對調、或拖離卸下 ---
             const el = document.elementFromPoint(e.clientX, e.clientY);
             const targetSlotEl = el ? el.closest('.m-slot:not(.is-correct)') : null;
             const inAnswerZone = el ? !!el.closest('.m-answer-zone') : false;
@@ -1476,7 +1558,6 @@ window.MasteryApp = (function () {
                 const targetSlot = state.lv1Slots[targetSlotIdx];
 
                 if (drag.sourceType === 'bank') {
-                    // 若目標格已有舊詞卡，自動退回下方詞卡區
                     if (targetSlot.placedBankIdx !== null) {
                         state.lv1Bank[targetSlot.placedBankIdx].used = false;
                     }
@@ -1485,7 +1566,6 @@ window.MasteryApp = (function () {
                     targetSlot.isWrong = false;
                     changed = true;
                 } else if (drag.sourceType === 'slot' && targetSlotIdx !== drag.slotIdx) {
-                    // 兩格直接對調位置
                     const fromSlot = state.lv1Slots[drag.slotIdx];
                     const tempBankIdx = targetSlot.placedBankIdx;
                     targetSlot.placedBankIdx = fromSlot.placedBankIdx;
@@ -1495,7 +1575,6 @@ window.MasteryApp = (function () {
                     changed = true;
                 }
             } else if (drag.sourceType === 'slot' && !inAnswerZone) {
-                // 從上方作答區拖到外面或下方詞卡區 -> 卸下歸位
                 const fromSlot = state.lv1Slots[drag.slotIdx];
                 if (fromSlot && fromSlot.placedBankIdx !== null && !fromSlot.isCorrect) {
                     state.lv1Bank[fromSlot.placedBankIdx].used = false;
@@ -1718,12 +1797,13 @@ window.MasteryApp = (function () {
     }
 
     // -----------------------------------------------------
-    // 7. 匯出介面給下段 Lv.2~Lv.4 模組使用
+    // 7. 匯出介面給下段 Lv.2~Lv.4 與成績上傳模組使用
     // -----------------------------------------------------
     const publicApi = {
         state: state,
         LEVEL_META: LEVEL_META,
         escapeHtml: escapeHtml,
+        getActiveTotal: getActiveTotal,
         buildWordStackHtml: buildWordStackHtml,
         buildStatusBarHtml: buildStatusBarHtml,
         bindStatusBarAudio: bindStatusBarAudio,
