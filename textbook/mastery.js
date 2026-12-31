@@ -2960,11 +2960,12 @@ window.MasteryUpload = (function () {
         clearMsg();
 
         const st = app.state;
-        const lv = st.currentLevel || 1;
-        const lvName = (app.LEVEL_META && app.LEVEL_META[lv]) ? app.LEVEL_META[lv].name : ('Lv.' + lv);
-        const score = app.getTotalLessonScore();
-        const doneCount = Object.keys(st.sentenceScores || {}).length;
-        const totalCount = st.lessonData.sentences.length;
+     const lv = st.currentLevel || 1;
+     const baseLvName = (app.LEVEL_META && app.LEVEL_META[lv]) ? app.LEVEL_META[lv].name : ('Lv.' + lv);
+     const lvName = st.quizMode === 'random10' ? (baseLvName + '（隨機10題）') : baseLvName;
+     const score = app.getTotalLessonScore();
+     const doneCount = Object.keys(st.sentenceScores || {}).length;
+     const totalCount = app.getActiveTotal ? app.getActiveTotal() : st.lessonData.sentences.length;
 
         overlayEl.querySelector('#mu-summary').innerHTML =
             '課別：' + app.escapeHtml(st.lessonData.lessonId + ' ' + st.lessonData.title) +
